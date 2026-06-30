@@ -1,6 +1,6 @@
 # CLI Usage
 
-The `naste` CLI client sends text to a paste server and returns a URL. It can also fetch pastes with the `get` subcommand.
+The `naste` CLI client sends text to a paste server and returns a URL. It can also fetch pastes with the `get` subcommand, list pastes with `ls`, and delete pastes with `rm`.
 
 ## Installation
 
@@ -50,6 +50,40 @@ naste get -p hello
 ```
 
 `naste get -p` reads credentials from `PASTE_USER`/`PASTE_PASS` env vars (or `PASTE_USER_FILE`/`PASTE_PASS_FILE` for sops-nix). If no credentials are configured, it prompts for username and password interactively. No need to remember the `/private/` URL prefix or pass `-u` flags manually.
+
+## Listing Pastes
+
+Use the `ls` subcommand to list all public and private pastes. Requires admin credentials:
+
+```bash
+naste ls
+```
+
+Output is grouped by scope, showing slug, size, and creation date:
+
+```
+public:
+  hello                    12 bytes  2026-06-30
+  mycode                   42 bytes  2026-06-29
+private:
+  secrets                  15 bytes  2026-06-30
+```
+
+Credentials are read from the same sources as `get` (env vars, config file, or interactive prompt).
+
+## Deleting Pastes
+
+Use the `rm` subcommand to delete a paste. Requires admin credentials:
+
+```bash
+# Delete a public paste
+naste rm old-paste
+
+# Delete a private paste
+naste rm -p secret
+```
+
+Delete is scope-specific: a slug that exists in both scopes needs two `rm` calls (one with `-p`, one without). Deleting a missing paste is idempotent - it succeeds silently.
 
 ## Flags
 
@@ -167,4 +201,13 @@ naste get hello
 
 # Fetch a private paste
 naste get -p hello
+
+# List all pastes
+naste ls
+
+# Delete a public paste
+naste rm old-paste
+
+# Delete a private paste
+naste rm -p secret
 ```

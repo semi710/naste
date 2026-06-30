@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const version = "0.1.0"
@@ -23,10 +24,19 @@ type Config struct {
 }
 
 func main() {
-	// Subcommand: naste get [-p] <slug>
-	if len(os.Args) > 1 && os.Args[1] == "get" {
-		runGet(os.Args[2:])
-		return
+	// Subcommands
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "get":
+			runGet(os.Args[2:])
+			return
+		case "ls":
+			runList(os.Args[2:])
+			return
+		case "rm":
+			runDelete(os.Args[2:])
+			return
+		}
 	}
 
 	var (
@@ -52,14 +62,21 @@ func main() {
 	// Custom usage to group shorthand flags
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: naste [OPTIONS] [FILE]\n")
-		fmt.Fprintf(os.Stderr, "       naste get [-p] <slug>\n\n")
+		fmt.Fprintf(os.Stderr, "       naste get [-p] <slug>\n")
+		fmt.Fprintf(os.Stderr, "       naste ls\n")
+		fmt.Fprintf(os.Stderr, "       naste rm [-p] <slug>\n\n")
 		fmt.Fprintf(os.Stderr, "Pipe text to create a paste, or pass a file path.\n")
-		fmt.Fprintf(os.Stderr, "Use 'naste get' to fetch a paste.\n\n")
+		fmt.Fprintf(os.Stderr, "Use 'naste get' to fetch a paste.\n")
+		fmt.Fprintf(os.Stderr, "Use 'naste ls' to list all pastes (admin).\n")
+		fmt.Fprintf(os.Stderr, "Use 'naste rm' to delete a paste (admin).\n\n")
 		fmt.Fprintf(os.Stderr, "Examples:\n")
 		fmt.Fprintf(os.Stderr, "  echo \"hello\" | naste\n")
 		fmt.Fprintf(os.Stderr, "  naste file.go\n")
 		fmt.Fprintf(os.Stderr, "  echo \"secret\" | naste -p -s mycode\n")
-		fmt.Fprintf(os.Stderr, "  cat deploy.sh | naste -l bash\n\n")
+		fmt.Fprintf(os.Stderr, "  cat deploy.sh | naste -l bash\n")
+		fmt.Fprintf(os.Stderr, "  naste ls\n")
+		fmt.Fprintf(os.Stderr, "  naste rm old-paste\n")
+		fmt.Fprintf(os.Stderr, "  naste rm -p secret\n\n")
 		fmt.Fprintf(os.Stderr, "Options:\n")
 		fmt.Fprintf(os.Stderr, "  -s, --slug string     Custom slug for the paste\n")
 		fmt.Fprintf(os.Stderr, "  -p, --private         Create a private paste\n")
@@ -394,4 +411,139 @@ func promptCreds() (string, string) {
 	pass = strings.TrimSpace(pass)
 
 	return user, pass
+}
+
+// runList handles: naste ls
+func runList(_ []string) {
+	cfg := loadConfig()
+	endpoint := cfg.Endpoint
+	if endpoint == "" {
+		endpoint = "https://paste.semi.sh"
+	}
+
+	if cfg.User == "" || cfg.Password == "" {
+		cfg.User, cfg.Password = promptCreds()
+	}
+
+	url := fmt.Sprintf("%s/api/pastes", endpoint)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "create request: %v\n", err)
+		os.Exit(1)
+	}
+	req.SetBasicAuth(cfg.User, cfg.Password)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "request: %v\n", err)
+		os.Exit(1)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "read response: %v\n", err)
+		os.Exit(1)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintf(os.Stderr, "error: %s\n%s\n", resp.Status, string(body))
+		os.Exit(1)
+	}
+
+	var result struct {
+		Public []struct {
+			Slug      string    `json:"slug"`
+			Size      int64     `json:"size"`
+			CreatedAt time.Time `json:"created_at"`
+		} `json:"public"`
+		Private []struct {
+			Slug      string    `json:"slug"`
+			Size      int64     `json:"size"`
+			CreatedAt time.Time `json:"created_at"`
+		} `json:"private"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		fmt.Fprintf(os.Stderr, "parse response: %v\n", err)
+		os.Exit(1)
+	}
+
+	printScope := func(label string, pastes []struct {
+		Slug      string    `json:"slug"`
+		Size      int64     `json:"size"`
+		CreatedAt time.Time `json:"created_at"`
+	}) {
+		fmt.Printf("%s:\n", label)
+		if len(pastes) == 0 {
+			fmt.Println("  (none)")
+			return
+		}
+		for _, p := range pastes {
+			fmt.Printf("  %-20s  %6d bytes  %s\n", p.Slug, p.Size, p.CreatedAt.Format("2006-01-02"))
+		}
+	}
+	printScope("public", result.Public)
+	printScope("private", result.Private)
+}
+
+// runDelete handles: naste rm [-p] <slug>
+func runDelete(args []string) {
+	rmFlags := flag.NewFlagSet("rm", flag.ExitOnError)
+	var privateOpt bool
+	rmFlags.BoolVar(&privateOpt, "p", false, "Delete a private paste")
+	rmFlags.BoolVar(&privateOpt, "private", false, "(shorthand)")
+	if err := rmFlags.Parse(args); err != nil {
+		os.Exit(1)
+	}
+
+	if rmFlags.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "Usage: naste rm [-p] <slug>")
+		os.Exit(1)
+	}
+
+	slug := rmFlags.Arg(0)
+	cfg := loadConfig()
+	endpoint := cfg.Endpoint
+	if endpoint == "" {
+		endpoint = "https://paste.semi.sh"
+	}
+
+	if cfg.User == "" || cfg.Password == "" {
+		cfg.User, cfg.Password = promptCreds()
+	}
+
+	url := fmt.Sprintf("%s/api/paste/%s", endpoint, slug)
+	req, err := http.NewRequest(http.MethodDelete, url, nil)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "create request: %v\n", err)
+		os.Exit(1)
+	}
+	if privateOpt {
+		req.Header.Set("X-Private", "true")
+	}
+	req.SetBasicAuth(cfg.User, cfg.Password)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "request: %v\n", err)
+		os.Exit(1)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "read response: %v\n", err)
+		os.Exit(1)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintf(os.Stderr, "error: %s\n%s\n", resp.Status, string(body))
+		os.Exit(1)
+	}
+
+	scope := "public"
+	if privateOpt {
+		scope = "private"
+	}
+	fmt.Printf("deleted %s/%s\n", scope, slug)
 }
