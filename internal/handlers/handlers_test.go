@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/semi710/nastebin/internal/config"
+	"github.com/semi710/nastebin/internal/models"
 	"github.com/semi710/nastebin/internal/storage"
 )
 
@@ -244,5 +245,145 @@ func TestPrivatePasteAuth(t *testing.T) {
 	}
 	if w2.Body.String() != "private data" {
 		t.Errorf("body = %q", w2.Body.String())
+	}
+}
+
+func newAuthTestHandler(t *testing.T) *Handler {
+	t.Helper()
+	dir := t.TempDir()
+	cfg := &config.Config{
+		DataDir:      dir,
+		MaxPasteSize: 10 * 1024 * 1024,
+		PrivateUser:  "admin",
+		PrivatePass:  "secret",
+	}
+	store, err := storage.NewStore(cfg)
+	if err != nil {
+		t.Fatalf("NewStore: %v", err)
+	}
+	return NewHandler(cfg, store)
+}
+
+func TestListPastes(t *testing.T) {
+	h := newAuthTestHandler(t)
+	// Public paste
+	pubReq := httptest.NewRequest("POST", "/api/paste", strings.NewReader("pub"))
+	pubReq.Header.Set("X-Slug", "pub")
+	h.CreatePaste(httptest.NewRecorder(), pubReq)
+	// Private paste
+	privReq := httptest.NewRequest("POST", "/api/paste", strings.NewReader("priv"))
+	privReq.Header.Set("X-Slug", "priv")
+	privReq.Header.Set("X-Private", "true")
+	privReq.SetBasicAuth("admin", "secret")
+	h.CreatePaste(httptest.NewRecorder(), privReq)
+
+	req := httptest.NewRequest("GET", "/api/pastes", nil)
+	req.SetBasicAuth("admin", "secret")
+	w := httptest.NewRecorder()
+	h.ListPastes(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Public  []models.Paste `json:"public"`
+		Private []models.Paste `json:"private"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Public) != 1 || body.Public[0].Slug != "pub" {
+		t.Errorf("public = %+v", body.Public)
+	}
+	if len(body.Private) != 1 || body.Private[0].Slug != "priv" {
+		t.Errorf("private = %+v", body.Private)
+	}
+}
+
+func TestListPastesNoAuth(t *testing.T) {
+	h := newAuthTestHandler(t)
+	req := httptest.NewRequest("GET", "/api/pastes", nil)
+	w := httptest.NewRecorder()
+	h.ListPastes(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestListPastesAuthNotConfigured(t *testing.T) {
+	h := newTestHandler(t)
+	req := httptest.NewRequest("GET", "/api/pastes", nil)
+	req.SetBasicAuth("admin", "secret")
+	w := httptest.NewRecorder()
+	h.ListPastes(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusForbidden)
+	}
+}
+
+func TestDeletePaste(t *testing.T) {
+	h := newAuthTestHandler(t)
+	createReq := httptest.NewRequest("POST", "/api/paste", strings.NewReader("data"))
+	createReq.Header.Set("X-Slug", "del")
+	h.CreatePaste(httptest.NewRecorder(), createReq)
+
+	req := httptest.NewRequest("DELETE", "/api/paste/del", nil)
+	req.SetPathValue("slug", "del")
+	req.SetBasicAuth("admin", "secret")
+	w := httptest.NewRecorder()
+	h.DeletePaste(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	if h.store.Exists("del", storage.ScopePublic) {
+		t.Error("paste still exists after delete")
+	}
+}
+
+func TestDeletePastePrivate(t *testing.T) {
+	h := newAuthTestHandler(t)
+	createReq := httptest.NewRequest("POST", "/api/paste", strings.NewReader("secret"))
+	createReq.Header.Set("X-Slug", "pdel")
+	createReq.Header.Set("X-Private", "true")
+	createReq.SetBasicAuth("admin", "secret")
+	h.CreatePaste(httptest.NewRecorder(), createReq)
+
+	req := httptest.NewRequest("DELETE", "/api/paste/pdel", nil)
+	req.SetPathValue("slug", "pdel")
+	req.Header.Set("X-Private", "true")
+	req.SetBasicAuth("admin", "secret")
+	w := httptest.NewRecorder()
+	h.DeletePaste(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	if h.store.Exists("pdel", storage.ScopePrivate) {
+		t.Error("private paste still exists after delete")
+	}
+}
+
+func TestDeletePasteNoAuth(t *testing.T) {
+	h := newAuthTestHandler(t)
+	req := httptest.NewRequest("DELETE", "/api/paste/x", nil)
+	req.SetPathValue("slug", "x")
+	w := httptest.NewRecorder()
+	h.DeletePaste(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestDeletePasteNotFound(t *testing.T) {
+	h := newAuthTestHandler(t)
+	req := httptest.NewRequest("DELETE", "/api/paste/missing", nil)
+	req.SetPathValue("slug", "missing")
+	req.SetBasicAuth("admin", "secret")
+	w := httptest.NewRecorder()
+	h.DeletePaste(w, req)
+	// Idempotent delete: missing paste is still 200.
+	if w.Code != http.StatusOK {
+		t.Errorf("status = %d, want %d (idempotent)", w.Code, http.StatusOK)
 	}
 }

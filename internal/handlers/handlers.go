@@ -30,6 +30,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /health", h.HealthCheck)
 	mux.HandleFunc("POST /api/paste", h.CreatePaste)
 	mux.HandleFunc("PUT /api/paste/{slug}", h.OverwritePaste)
+	mux.HandleFunc("DELETE /api/paste/{slug}", h.DeletePaste)
+	mux.HandleFunc("GET /api/pastes", h.ListPastes)
 	mux.HandleFunc("GET /private/{slug}", h.AuthMiddleware(h.GetPrivatePaste))
 	mux.HandleFunc("GET /{slug}", h.GetPublicPaste)
 	mux.HandleFunc("GET /", h.LandingPage)
@@ -186,6 +188,55 @@ func (h *Handler) OverwritePaste(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "updated", "url": pasteURL(r, slug, scope)})
+}
+
+// ListPastes returns metadata for all public and private pastes. Requires admin auth.
+func (h *Handler) ListPastes(w http.ResponseWriter, r *http.Request) {
+	if !h.requirePrivateAuth(w, r) {
+		return
+	}
+	pub, err := h.store.List(storage.ScopePublic)
+	if err != nil {
+		log.Printf("list public: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	priv, err := h.store.List(storage.ScopePrivate)
+	if err != nil {
+		log.Printf("list private: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"public":  pub,
+		"private": priv,
+	})
+}
+
+// DeletePaste removes a paste from the scope indicated by X-Private. Requires admin auth.
+func (h *Handler) DeletePaste(w http.ResponseWriter, r *http.Request) {
+	slug := r.PathValue("slug")
+
+	if err := utils.Validate(slug); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_slug"})
+		return
+	}
+
+	if !h.requirePrivateAuth(w, r) {
+		return
+	}
+
+	scope := scopeFromRequest(r)
+
+	if err := h.store.Delete(slug, scope); err != nil {
+		log.Printf("delete paste: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
 func (h *Handler) GetPublicPaste(w http.ResponseWriter, r *http.Request) {

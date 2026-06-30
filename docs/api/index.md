@@ -110,6 +110,97 @@ curl -X PUT https://paste.semi.sh/api/paste/mycode -d "updated content"
 curl -X PUT -u admin:secret https://paste.semi.sh/api/paste/secrets -d "new secrets"
 ```
 
+## List Pastes
+
+```http
+GET /api/pastes
+```
+
+Returns metadata for all public and private pastes. Requires admin auth (`PRIVATE_USER`/`PRIVATE_PASS` via HTTP Basic Auth).
+
+### Response: 200 OK
+
+```json
+{
+  "public": [
+    {
+      "slug": "abc123",
+      "private": false,
+      "lang": "go",
+      "created_at": "2026-06-30T12:00:00Z",
+      "size": 11,
+      "ttl": "never"
+    }
+  ],
+  "private": [
+    {
+      "slug": "secrets",
+      "private": true,
+      "lang": "",
+      "created_at": "2026-06-30T12:01:00Z",
+      "size": 7,
+      "ttl": "never"
+    }
+  ]
+}
+```
+
+Each entry mirrors the `models.Paste` fields. An empty scope returns `[]`.
+
+### Response: 401 Unauthorized
+
+```http
+WWW-Authenticate: Basic realm="Private Paste"
+```
+
+### Response: 403 Forbidden
+
+Returned when admin auth is not configured on the server. See `private_auth_not_configured`.
+
+### Examples
+
+```bash
+curl -u admin:secret https://paste.semi.sh/api/pastes
+```
+
+## Delete Paste
+
+```http
+DELETE /api/paste/{slug}
+```
+
+Removes a paste from the scope indicated by the `X-Private` header. Requires admin auth. A slug that exists in both scopes must be deleted twice (once per scope). Idempotent: deleting a missing paste returns 200.
+
+### Headers
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `X-Private` | No | Set to `true` to delete from the private scope (default: public) |
+
+### Response: 200 OK
+
+```json
+{
+  "status": "deleted"
+}
+```
+
+### Response: 401 Unauthorized
+
+```http
+WWW-Authenticate: Basic realm="Private Paste"
+```
+
+### Examples
+
+```bash
+# Delete public paste
+curl -X DELETE -u admin:secret https://paste.semi.sh/api/paste/mycode
+
+# Delete private paste
+curl -X DELETE -u admin:secret -H "X-Private: true" https://paste.semi.sh/api/paste/secrets
+```
+
 ## Get Public Paste
 
 ```http
@@ -231,7 +322,8 @@ All errors return JSON with an `error` field:
 | Status | Error | Cause |
 |--------|-------|-------|
 | 400 | `invalid_slug` | Slug contains invalid characters or is reserved |
-| 403 | `private_auth_not_configured` | Private paste requested but server has no auth |
+| 401 | (empty) | Missing or invalid admin auth (private paste access, list, delete) |
+| 403 | `private_auth_not_configured` | Private paste / admin action requested but server has no auth |
 | 404 | (empty) | Paste not found |
 | 409 | `slug_exists` | Slug already in use in the same scope (public or private) |
 | 413 | (empty) | Paste exceeds 10 MB limit |

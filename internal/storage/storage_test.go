@@ -131,6 +131,51 @@ func TestValidateSlugRejectsTraversal(t *testing.T) {
 	}
 }
 
+func TestList(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.Save(&models.Paste{Slug: "a", Private: false}, strings.NewReader("a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(&models.Paste{Slug: "b", Private: false}, strings.NewReader("bb")); err != nil {
+		t.Fatal(err)
+	}
+
+	pub, err := s.List(ScopePublic)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(pub) != 2 {
+		t.Fatalf("public len = %d, want 2", len(pub))
+	}
+
+	priv, err := s.List(ScopePrivate)
+	if err != nil {
+		t.Fatalf("List private: %v", err)
+	}
+	if len(priv) != 0 {
+		t.Errorf("private len = %d, want 0", len(priv))
+	}
+}
+
+func TestDelete(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.Save(&models.Paste{Slug: "x", Private: false}, strings.NewReader("data")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Delete("x", ScopePublic); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if s.Exists("x", ScopePublic) {
+		t.Error("paste still exists after delete")
+	}
+
+	// Idempotent: deleting a missing paste is not an error.
+	if err := s.Delete("x", ScopePublic); err != nil {
+		t.Errorf("idempotent delete: %v", err)
+	}
+}
+
 func TestUniqueSlug(t *testing.T) {
 	s := newTestStore(t)
 	slug := s.UniqueSlug()

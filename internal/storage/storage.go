@@ -205,6 +205,45 @@ func (s *Store) Overwrite(slug string, content io.Reader, scope Scope) error {
 	return s.writeMetadata(p)
 }
 
+// List returns metadata for all pastes in the given scope, sorted by slug.
+func (s *Store) List(scope Scope) ([]models.Paste, error) {
+	entries, err := os.ReadDir(s.metaDir(scope))
+	if err != nil {
+		return nil, fmt.Errorf("read metadata dir: %w", err)
+	}
+	pastes := []models.Paste{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(s.metaDir(scope), e.Name()))
+		if err != nil {
+			continue
+		}
+		var p models.Paste
+		if err := json.Unmarshal(data, &p); err != nil {
+			continue
+		}
+		pastes = append(pastes, p)
+	}
+	return pastes, nil
+}
+
+// Delete removes a paste's content and metadata from the given scope.
+// Idempotent: returns nil if the paste does not exist.
+func (s *Store) Delete(slug string, scope Scope) error {
+	if err := validateSlug(slug); err != nil {
+		return err
+	}
+	if err := os.Remove(s.contentPath(slug, scope)); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("remove content: %w", err)
+	}
+	if err := os.Remove(s.metaPath(slug, scope)); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("remove metadata: %w", err)
+	}
+	return nil
+}
+
 // UniqueSlug generates a random slug that does not exist in either scope.
 func (s *Store) UniqueSlug() string {
 	for {
