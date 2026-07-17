@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -109,6 +110,10 @@ func main() {
 			os.Exit(1)
 		}
 	} else {
+		if fi, _ := os.Stdin.Stat(); fi != nil && (fi.Mode()&os.ModeCharDevice) != 0 {
+			flag.Usage()
+			os.Exit(1)
+		}
 		content, err = io.ReadAll(os.Stdin)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "read stdin: %v\n", err)
@@ -413,6 +418,39 @@ func promptCreds() (string, string) {
 	return user, pass
 }
 
+func isTerminal() bool {
+	fi, _ := os.Stdout.Stat()
+	return fi != nil && (fi.Mode()&os.ModeCharDevice) != 0
+}
+
+func terminalRows() int {
+	cmd := exec.Command("stty", "size")
+	cmd.Stdin = os.Stdin
+	out, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+	var rows int
+	_, _ = fmt.Sscanf(string(out), "%d", &rows)
+	return rows
+}
+
+func maybePage(buf []byte) {
+	if isTerminal() && terminalRows() > 0 && bytes.Count(buf, []byte{'\n'}) >= terminalRows() {
+		pager := os.Getenv("PAGER")
+		if pager == "" {
+			pager = "less -RFX"
+		}
+		cmd := exec.Command("sh", "-c", pager)
+		cmd.Stdin = bytes.NewReader(buf)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		_ = cmd.Run()
+		return
+	}
+	_, _ = os.Stdout.Write(buf)
+}
+
 // runList handles: naste ls
 func runList(_ []string) {
 	cfg := loadConfig()
@@ -468,22 +506,33 @@ func runList(_ []string) {
 		os.Exit(1)
 	}
 
+	tty := isTerminal()
+	var bold, dim, cyan, green, reset string
+	if tty {
+		bold, dim, cyan, green, reset = "\033[1m", "\033[2m", "\033[36m", "\033[32m", "\033[0m"
+	}
+
+	var buf bytes.Buffer
 	printScope := func(label string, pastes []struct {
 		Slug      string    `json:"slug"`
 		Size      int64     `json:"size"`
 		CreatedAt time.Time `json:"created_at"`
 	}) {
-		fmt.Printf("%s:\n", label)
+		fmt.Fprintf(&buf, "%s%s:%s\n", cyan+bold, label, reset)
 		if len(pastes) == 0 {
-			fmt.Println("  (none)")
+			fmt.Fprintf(&buf, "  %s(none)%s\n", dim, reset)
 			return
 		}
 		for _, p := range pastes {
-			fmt.Printf("  %-20s  %6d bytes  %s\n", p.Slug, p.Size, p.CreatedAt.Format("2006-01-02"))
+			fmt.Fprintf(&buf, "  %s%-20s%s  %s%6d bytes%s  %s%s%s\n",
+				bold, p.Slug, reset,
+				dim, p.Size, reset,
+				green, p.CreatedAt.Format("2006-01-02"), reset)
 		}
 	}
 	printScope("public", result.Public)
 	printScope("private", result.Private)
+	maybePage(buf.Bytes())
 }
 
 // runDelete handles: naste rm [-p] <slug>
