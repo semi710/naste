@@ -49,7 +49,7 @@ pre{margin:0;white-space:pre-wrap;word-wrap:break-word;font-size:15px}
 <div class="header">
 <h1>%s</h1>
 <div class="meta">
-<a href="?raw=1" class="raw-link">raw</a> &middot; %s
+<a href="?raw=1" class="raw-link">raw</a> &middot; <a href="?raw=1" download="%s" class="raw-link">download</a> &middot; %s
 </div>
 </div>
 <div class="content">
