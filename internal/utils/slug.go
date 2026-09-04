@@ -20,7 +20,7 @@ var reservedSlugs = map[string]bool{
 	"health":  true,
 }
 
-var slugRegex = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+var slugRegex = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
 
 // Generate creates a random slug of the configured length.
 func Generate() string {
@@ -43,6 +43,9 @@ func Validate(slug string) error {
 		return &InvalidSlugError{Reason: "length", Message: "slug must be 1-64 characters"}
 	}
 	if !slugRegex.MatchString(slug) {
+		return &InvalidSlugError{Reason: "chars", Message: "slug contains invalid characters"}
+	}
+	if slug == "." || strings.Contains(slug, "..") {
 		return &InvalidSlugError{Reason: "chars", Message: "slug contains invalid characters"}
 	}
 	if reservedSlugs[strings.ToLower(slug)] {

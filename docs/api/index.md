@@ -334,6 +334,6 @@ All errors return JSON with an `error` field:
 Slugs must:
 
 - Be 1-64 characters long
-- Contain only `[a-zA-Z0-9_-]`
+- Contain only `[a-zA-Z0-9._-]` (dots allowed, e.g. `deploy.sh`)
 - Not be a reserved word: `private`, `api`, `health`
-- Not contain path traversal sequences (`..`, `/`, `\`)
+- Not be `.` or `..`, and not contain `..` (path traversal)
