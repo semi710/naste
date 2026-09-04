@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -139,6 +140,15 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 		TTL:       "never",
 	}
 
+	if bc := r.Header.Get("X-Burner"); bc != "" {
+		n, err := strconv.Atoi(bc)
+		if err != nil || n < 1 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_burner"})
+			return
+		}
+		paste.BurnCount = n
+	}
+
 	if err := h.store.Save(paste, strings.NewReader(string(content))); err != nil {
 		log.Printf("save paste: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
@@ -268,6 +278,12 @@ func (h *Handler) GetPublicPaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if meta.BurnCount > 0 {
+		if err := h.store.BurnDecrement(slug, storage.ScopePublic); err != nil {
+			log.Printf("burn decrement: %v", err)
+		}
+	}
+
 	if r.URL.Query().Get("raw") == "1" || !isBrowser(r) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
@@ -309,6 +325,12 @@ func (h *Handler) GetPrivatePaste(w http.ResponseWriter, r *http.Request) {
 		log.Printf("read content: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
+	}
+
+	if meta.BurnCount > 0 {
+		if err := h.store.BurnDecrement(slug, storage.ScopePrivate); err != nil {
+			log.Printf("burn decrement: %v", err)
+		}
 	}
 
 	if r.URL.Query().Get("raw") == "1" || !isBrowser(r) {

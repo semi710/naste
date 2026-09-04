@@ -244,6 +244,40 @@ func (s *Store) Delete(slug string, scope Scope) error {
 	return nil
 }
 
+// BurnDecrement decrements the burn counter. If it reaches 0, the paste and
+// its metadata are deleted. No-op if BurnCount is already 0 (not a burner).
+func (s *Store) BurnDecrement(slug string, scope Scope) error {
+	if err := validateSlug(slug); err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	p, err := s.Get(slug, scope)
+	if err != nil {
+		return err
+	}
+
+	if p.BurnCount == 0 {
+		return nil
+	}
+
+	p.BurnCount--
+
+	if p.BurnCount == 0 {
+		if err := os.Remove(s.contentPath(slug, scope)); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove content: %w", err)
+		}
+		if err := os.Remove(s.metaPath(slug, scope)); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove metadata: %w", err)
+		}
+		return nil
+	}
+
+	return s.writeMetadata(p)
+}
+
 // UniqueSlug generates a random slug that does not exist in either scope.
 func (s *Store) UniqueSlug() string {
 	for {

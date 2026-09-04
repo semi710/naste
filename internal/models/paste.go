@@ -10,4 +10,5 @@ type Paste struct {
 	CreatedAt time.Time `json:"created_at"`
 	Size      int64     `json:"size"`
 	TTL       string    `json:"ttl"`
+	BurnCount int       `json:"burn_count"`
 }

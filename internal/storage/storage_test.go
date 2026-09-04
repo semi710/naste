@@ -231,3 +231,48 @@ func TestSameSlugBothScopes(t *testing.T) {
 		t.Errorf("private content = %q", privData)
 	}
 }
+
+func TestBurnDecrementDeletesAtZero(t *testing.T) {
+	s := newTestStore(t)
+	p := &models.Paste{Slug: "burn", Private: false, BurnCount: 2}
+	if err := s.Save(p, strings.NewReader("burner content")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.BurnDecrement("burn", ScopePublic); err != nil {
+		t.Fatalf("first decrement: %v", err)
+	}
+	meta, _ := s.Get("burn", ScopePublic)
+	if meta.BurnCount != 1 {
+		t.Fatalf("after 1st decrement: BurnCount = %d, want 1", meta.BurnCount)
+	}
+	if !s.Exists("burn", ScopePublic) {
+		t.Error("paste deleted before reaching 0")
+	}
+
+	if err := s.BurnDecrement("burn", ScopePublic); err != nil {
+		t.Fatalf("second decrement: %v", err)
+	}
+	if s.Exists("burn", ScopePublic) {
+		t.Error("paste still exists after burn count reached 0")
+	}
+}
+
+func TestBurnDecrementNoOpOnNonBurner(t *testing.T) {
+	s := newTestStore(t)
+	p := &models.Paste{Slug: "normal", Private: false}
+	if err := s.Save(p, strings.NewReader("normal content")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.BurnDecrement("normal", ScopePublic); err != nil {
+		t.Fatalf("decrement on non-burner: %v", err)
+	}
+	if !s.Exists("normal", ScopePublic) {
+		t.Error("non-burner paste deleted by BurnDecrement")
+	}
+	meta, _ := s.Get("normal", ScopePublic)
+	if meta.BurnCount != 0 {
+		t.Errorf("BurnCount = %d, want 0", meta.BurnCount)
+	}
+}
