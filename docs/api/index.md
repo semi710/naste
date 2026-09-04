@@ -15,6 +15,7 @@ POST /api/paste
 | `X-Slug` | No | Custom slug (random if not provided) |
 | `X-Private` | No | Set to `true` for private paste |
 | `X-Lang` | No | Language for syntax highlighting |
+| `X-Burner` | No | Burner paste: deleted after N views |
 
 ### Body
 
@@ -76,6 +77,11 @@ curl -X POST https://paste.semi.sh/api/paste \
   -H "X-Slug: deploy" \
   -H "X-Lang: bash" \
   --data-binary @deploy.sh
+
+# Burner paste (deleted after 3 views)
+curl -X POST https://paste.semi.sh/api/paste \
+  -H "X-Burner: 3" \
+  -d "one-time secret"
 ```
 
 ## Overwrite Paste

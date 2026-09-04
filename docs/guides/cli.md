@@ -93,6 +93,7 @@ Delete is scope-specific: a slug that exists in both scopes needs two `rm` calls
 | `--private` | `-p` | Create/fetch a private paste (requires auth) |
 | `--force` | `-f` | Force overwrite if slug exists |
 | `--lang <lang>` | `-l` | Language for syntax highlighting (auto-detected from file extension if not set) |
+| `--burner <n>` | `-b` | Auto-delete the paste after N accesses |
 | `--version` | `-v` | Print version and exit |
 | `--help` | `-h` | Show help |
 
