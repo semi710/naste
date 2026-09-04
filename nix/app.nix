@@ -15,13 +15,14 @@ let
         || baseName == "test-data"
       );
   };
+  version = "1.5.0";
   commonArgs = {
-    inherit src;
-    version = "1.5.0";
+    inherit src version;
     vendorHash = null;
     ldflags = [
       "-s"
       "-w"
+      "-X main.version=${version}"
     ];
   };
 in

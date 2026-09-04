@@ -3,6 +3,7 @@ name: Build and Push Multi-Arch Image
 on:
   push:
     branches: [main, master]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -75,3 +76,12 @@ jobs:
             "$IMAGE_NAME:amd64" \
             "$IMAGE_NAME:arm64"
           docker manifest push "$IMAGE_NAME:$SHORT_SHA"
+          
+          # Version tag when building from a release tag
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            docker manifest create "$IMAGE_NAME:$VERSION" \
+              "$IMAGE_NAME:amd64" \
+              "$IMAGE_NAME:arm64"
+            docker manifest push "$IMAGE_NAME:$VERSION"
+          fi

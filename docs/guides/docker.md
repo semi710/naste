@@ -12,6 +12,12 @@ docker run -d \
   ghcr.io/semi710/naste-server:latest
 ```
 
+## Tags
+
+- `latest` - tracks master
+- `X.Y.Z` (e.g. `1.5.0`) - pushed on release tags (`v*`), version baked into the binary
+- short commit SHA - every build
+
 ## With Private Paste Auth
 
 ```bash
