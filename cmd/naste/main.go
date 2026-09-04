@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const version = "0.1.0"
+var version = "1.5.0"
 
 // Config holds CLI configuration.
 type Config struct {

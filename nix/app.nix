@@ -17,7 +17,7 @@ let
   };
   commonArgs = {
     inherit src;
-    version = "0.1.0";
+    version = "1.5.0";
     vendorHash = null;
     ldflags = [
       "-s"
