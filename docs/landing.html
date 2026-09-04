@@ -383,10 +383,10 @@ cat code.txt | naste -l go</code></pre>
       <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
     </thead>
     <tbody>
-      <tr><td><code class="inline-code">PORT</code></td><td>8080</td><td>HTTP listen port</td></tr>
-      <tr><td><code class="inline-code">DATA_DIR</code></td><td>/data/paste</td><td>Storage directory</td></tr>
-      <tr><td><code class="inline-code">PRIVATE_USER</code></td><td>(empty)</td><td>Username for private pastes</td></tr>
-      <tr><td><code class="inline-code">PRIVATE_PASS</code></td><td>(empty)</td><td>Password for private pastes</td></tr>
+      <tr><td><code class="inline-code">NASTE_PORT</code></td><td>8080</td><td>HTTP listen port</td></tr>
+      <tr><td><code class="inline-code">NASTE_DATA_DIR</code></td><td>/data/paste</td><td>Storage directory</td></tr>
+      <tr><td><code class="inline-code">NASTE_PRIVATE_USER</code></td><td>(empty)</td><td>Username for private pastes</td></tr>
+      <tr><td><code class="inline-code">NASTE_PRIVATE_PASS</code></td><td>(empty)</td><td>Password for private pastes</td></tr>
     </tbody>
   </table>
   
@@ -402,8 +402,8 @@ password = "secret"</code></pre>
   <pre><code>docker run -d \\
   --name naste \\
   -p 8080:8080 \\
-  -e PRIVATE_USER=admin \\
-  -e PRIVATE_PASS=secret \\
+  -e NASTE_PRIVATE_USER=admin \\
+  -e NASTE_PRIVATE_PASS=secret \\
   -v /var/lib/naste/data:/data/paste \\
   ghcr.io/semi710/naste-server:latest</code></pre>
   

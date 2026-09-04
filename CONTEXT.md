@@ -32,7 +32,7 @@ Storage layout: `public/`, `private/`, `metadata/` directories. Atomic writes (t
 |------|---------|
 | `main.go` | Server entry point, graceful shutdown |
 | `cmd/naste/main.go` | CLI client, language detection, config loading |
-| `internal/config/config.go` | Env var config (PORT, DATA_DIR, PRIVATE_*, MAX_PASTE_SIZE, *_FILE) |
+| `internal/config/config.go` | Env var config (NASTE_PORT, NASTE_DATA_DIR, NASTE_PRIVATE_*, NASTE_MAX_PASTE_SIZE, *_FILE) |
 | `internal/handlers/handlers.go` | HTTP handlers, syntax highlighting, Basic Auth |
 | `internal/handlers/static.go` | HTML templates (landing page, paste view), favicon |
 | `internal/handlers/middleware.go` | Security headers |
@@ -77,23 +77,23 @@ Release workflow builds for linux/amd64, linux/arm64, darwin/amd64, darwin/arm64
 
 | Var | Default | Description |
 |-----|---------|-------------|
-| `PORT` | `8080` | HTTP listen port |
-| `DATA_DIR` | `/data/paste` | Storage directory |
-| `MAX_PASTE_SIZE` | `10485760` | Max paste size in bytes (10 MB) |
-| `PRIVATE_USER` | (empty) | Auth username |
-| `PRIVATE_PASS` | (empty) | Auth password |
-| `PRIVATE_USER_FILE` | (empty) | File containing username (overrides inline) |
-| `PRIVATE_PASS_FILE` | (empty) | File containing password (overrides inline) |
+| `NASTE_PORT` | `8080` | HTTP listen port |
+| `NASTE_DATA_DIR` | `/data/paste` | Storage directory |
+| `NASTE_MAX_PASTE_SIZE` | `10485760` | Max paste size in bytes (10 MB) |
+| `NASTE_PRIVATE_USER` | (empty) | Auth username |
+| `NASTE_PRIVATE_PASS` | (empty) | Auth password |
+| `NASTE_PRIVATE_USER_FILE` | (empty) | File containing username (overrides inline) |
+| `NASTE_PRIVATE_PASS_FILE` | (empty) | File containing password (overrides inline) |
 
 ### CLI
 
 | Var | Default | Description |
 |-----|---------|-------------|
-| `PASTE_ENDPOINT` | `https://paste.semi.sh` | Server URL |
-| `PASTE_USER` | (empty) | Auth username |
-| `PASTE_PASS` | (empty) | Auth password |
-| `PASTE_USER_FILE` | (empty) | File containing username |
-| `PASTE_PASS_FILE` | (empty) | File containing password |
+| `NASTE_ENDPOINT` | `https://paste.semi.sh` | Server URL |
+| `NASTE_USER` | (empty) | Auth username |
+| `NASTE_PASS` | (empty) | Auth password |
+| `NASTE_USER_FILE` | (empty) | File containing username |
+| `NASTE_PASS_FILE` | (empty) | File containing password |
 
 ## NixOS Module Options
 

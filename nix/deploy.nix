@@ -48,18 +48,18 @@
               while IFS='=' read -r key val; do
                 [ -z "$key" ] && continue
                 case "$key" in
-                  PORT) PORT="$val" ;;
-                  PRIVATE_USER) PRIVATE_USER="$val" ;;
-                  PRIVATE_PASS) PRIVATE_PASS="$val" ;;
+                  NASTE_PORT) PORT="$val" ;;
+                  NASTE_PRIVATE_USER) PRIVATE_USER="$val" ;;
+                  NASTE_PRIVATE_PASS) PRIVATE_PASS="$val" ;;
                 esac
               done < /etc/naste-server/env
             fi
             
             if docker ps -a --format '{{.Names}}' | grep -q "^$CONTAINER$"; then
               echo "[deploy] Preserving existing container config..."
-              C_PORT=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^PORT=' | cut -d= -f2 || echo "")
-              C_USER=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^PRIVATE_USER=' | cut -d= -f2 || echo "")
-              C_PASS=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^PRIVATE_PASS=' | cut -d= -f2 || echo "")
+              C_PORT=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^NASTE_PORT=' | cut -d= -f2 || echo "")
+              C_USER=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^NASTE_PRIVATE_USER=' | cut -d= -f2 || echo "")
+              C_PASS=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^NASTE_PRIVATE_PASS=' | cut -d= -f2 || echo "")
               [ -n "$C_PORT" ] && PORT="$C_PORT"
               [ -n "$C_USER" ] && PRIVATE_USER="$C_USER"
               [ -n "$C_PASS" ] && PRIVATE_PASS="$C_PASS"
@@ -69,15 +69,15 @@
             
             # Prompt only for unset values
             if [ -z "$PRIVATE_USER" ]; then
-              read -rp "[deploy] PRIVATE_USER (leave empty for public-only): " PRIVATE_USER
+              read -rp "[deploy] NASTE_PRIVATE_USER (leave empty for public-only): " PRIVATE_USER
             else
-              echo "[deploy] PRIVATE_USER: ***"
+              echo "[deploy] NASTE_PRIVATE_USER: ***"
             fi
             if [ -z "$PRIVATE_PASS" ]; then
-              read -rsp "[deploy] PRIVATE_PASS (leave empty for public-only): " PRIVATE_PASS
+              read -rsp "[deploy] NASTE_PRIVATE_PASS (leave empty for public-only): " PRIVATE_PASS
               echo
             else
-              echo "[deploy] PRIVATE_PASS: ***"
+              echo "[deploy] NASTE_PRIVATE_PASS: ***"
             fi
             read -rp "[deploy] PORT [$PORT]: " PORT_INPUT
             PORT=''${PORT_INPUT:-$PORT}
@@ -85,15 +85,15 @@
             # Persist config for next deploy
             mkdir -p /etc/naste-server
             {
-              echo "PORT=$PORT"
-              echo "PRIVATE_USER=$PRIVATE_USER"
-              echo "PRIVATE_PASS=$PRIVATE_PASS"
+              echo "NASTE_PORT=$PORT"
+              echo "NASTE_PRIVATE_USER=$PRIVATE_USER"
+              echo "NASTE_PRIVATE_PASS=$PRIVATE_PASS"
             } > /etc/naste-server/env
             chmod 600 /etc/naste-server/env
             
-            ENV_ARGS=(-e "PORT=$PORT")
-            [ -n "$PRIVATE_USER" ] && ENV_ARGS+=(-e "PRIVATE_USER=$PRIVATE_USER")
-            [ -n "$PRIVATE_PASS" ] && ENV_ARGS+=(-e "PRIVATE_PASS=$PRIVATE_PASS")
+            ENV_ARGS=(-e "NASTE_PORT=$PORT")
+            [ -n "$PRIVATE_USER" ] && ENV_ARGS+=(-e "NASTE_PRIVATE_USER=$PRIVATE_USER")
+            [ -n "$PRIVATE_PASS" ] && ENV_ARGS+=(-e "NASTE_PRIVATE_PASS=$PRIVATE_PASS")
             
             docker run -d \
               --name "$CONTAINER" \

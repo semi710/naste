@@ -16,8 +16,8 @@
               "8080/tcp" = { };
             };
             Env = [
-              "PORT=8080"
-              "DATA_DIR=/data/paste"
+              "NASTE_PORT=8080"
+              "NASTE_DATA_DIR=/data/paste"
             ];
             User = "1000";
             WorkingDir = "/data/paste";

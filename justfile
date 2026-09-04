@@ -15,11 +15,11 @@ build-cli:
 
 # Run locally with default settings
 run:
-    DATA_DIR=./tmp-data PORT=8080 ./naste-server
+    NASTE_DATA_DIR=./tmp-data NASTE_PORT=8080 ./naste-server
 
 # Run with auth configured
 run-auth:
-    DATA_DIR=./tmp-data PORT=8080 PRIVATE_USER=admin PRIVATE_PASS=secret ./naste-server
+    NASTE_DATA_DIR=./tmp-data NASTE_PORT=8080 NASTE_PRIVATE_USER=admin NASTE_PRIVATE_PASS=secret ./naste-server
 
 # Run tests
 test:
@@ -45,7 +45,7 @@ image-load: image
     docker load < result
 
 # Deploy locally
-# First run: prompts for PRIVATE_USER, PRIVATE_PASS, PORT
+# First run: prompts for NASTE_PRIVATE_USER, NASTE_PRIVATE_PASS, NASTE_PORT
 # Subsequent runs: reads from /etc/naste-server/env (preserves config)
 deploy:
     nix run .#deploy

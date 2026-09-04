@@ -52,7 +52,7 @@ For private pastes:
 }
 ```
 
-Returned when `X-Private: true` is sent but the server has no `PRIVATE_USER`/`PRIVATE_PASS` configured.
+Returned when `X-Private: true` is sent but the server has no `NASTE_PRIVATE_USER`/`NASTE_PRIVATE_PASS` configured.
 
 ### Examples
 
@@ -116,7 +116,7 @@ curl -X PUT -u admin:secret https://paste.semi.sh/api/paste/secrets -d "new secr
 GET /api/pastes
 ```
 
-Returns metadata for all public and private pastes. Requires admin auth (`PRIVATE_USER`/`PRIVATE_PASS` via HTTP Basic Auth).
+Returns metadata for all public and private pastes. Requires admin auth (`NASTE_PRIVATE_USER`/`NASTE_PRIVATE_PASS` via HTTP Basic Auth).
 
 ### Response: 200 OK
 

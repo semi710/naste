@@ -18,8 +18,8 @@ docker run -d \
 docker run -d \
   --name naste \
   -p 8080:8080 \
-  -e PRIVATE_USER=admin \
-  -e PRIVATE_PASS=your-secret-password \
+  -e NASTE_PRIVATE_USER=admin \
+  -e NASTE_PRIVATE_PASS=your-secret-password \
   -v /var/lib/naste/data:/data/paste \
   --read-only \
   --cap-drop ALL \
@@ -36,8 +36,8 @@ For Docker Swarm or Kubernetes, mount secret files instead of passing credential
 docker run -d \
   --name naste \
   -p 8080:8080 \
-  -e PRIVATE_USER_FILE=/run/secrets/naste-user \
-  -e PRIVATE_PASS_FILE=/run/secrets/naste-pass \
+  -e NASTE_PRIVATE_USER_FILE=/run/secrets/naste-user \
+  -e NASTE_PRIVATE_PASS_FILE=/run/secrets/naste-pass \
   -v /var/lib/naste/data:/data/paste \
   -v ./secrets/user:/run/secrets/naste-user:ro \
   -v ./secrets/pass:/run/secrets/naste-pass:ro \
@@ -50,13 +50,13 @@ File vars take precedence over inline env vars. File contents are trimmed of whi
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `PORT` | `8080` | HTTP listen port |
-| `DATA_DIR` | `/data/paste` | Storage directory |
-| `PRIVATE_USER` | (empty) | Username for private pastes |
-| `PRIVATE_PASS` | (empty) | Password for private pastes |
-| `PRIVATE_USER_FILE` | (empty) | File containing username (overrides `PRIVATE_USER`) |
-| `PRIVATE_PASS_FILE` | (empty) | File containing password (overrides `PRIVATE_PASS`) |
-| `MAX_PASTE_SIZE` | `10485760` | Maximum paste size in bytes (default: 10 MB) |
+| `NASTE_PORT` | `8080` | HTTP listen port |
+| `NASTE_DATA_DIR` | `/data/paste` | Storage directory |
+| `NASTE_PRIVATE_USER` | (empty) | Username for private pastes |
+| `NASTE_PRIVATE_PASS` | (empty) | Password for private pastes |
+| `NASTE_PRIVATE_USER_FILE` | (empty) | File containing username (overrides `NASTE_PRIVATE_USER`) |
+| `NASTE_PRIVATE_PASS_FILE` | (empty) | File containing password (overrides `NASTE_PRIVATE_PASS`) |
+| `NASTE_MAX_PASTE_SIZE` | `10485760` | Maximum paste size in bytes (default: 10 MB) |
 
 ## Docker Compose
 
@@ -69,8 +69,8 @@ services:
     volumes:
       - naste-data:/data/paste
     environment:
-      PRIVATE_USER: admin
-      PRIVATE_PASS: ${NASTE_PASS}
+      NASTE_PRIVATE_USER: admin
+      NASTE_PRIVATE_PASS: ${NASTE_PASS}
     read_only: true
     cap_drop:
       - ALL

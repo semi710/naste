@@ -132,7 +132,7 @@ Whether to open the firewall for the configured port.
 
 ### programs.naste-client.enable
 
-Whether to install the naste CLI client and set the `PASTE_ENDPOINT` environment variable.
+Whether to install the naste CLI client and set the `NASTE_ENDPOINT` environment variable.
 
 **Type:** boolean  
 **Default:** `false`  
@@ -148,7 +148,7 @@ Paste server endpoint URL. **Required** when enabled. The build fails with an as
 
 ### programs.naste-client.private.user
 
-Username for private pastes. Sets the `PASTE_USER` environment variable.
+Username for private pastes. Sets the `NASTE_USER` environment variable.
 
 **Type:** string  
 **Default:** `""`  
@@ -156,7 +156,7 @@ Username for private pastes. Sets the `PASTE_USER` environment variable.
 
 ### programs.naste-client.private.userFile
 
-Path to a file containing the username. Overrides `private.user`. Sets the `PASTE_USER_FILE` environment variable.
+Path to a file containing the username. Overrides `private.user`. Sets the `NASTE_USER_FILE` environment variable.
 
 **Type:** null or path  
 **Default:** `null`  
@@ -164,7 +164,7 @@ Path to a file containing the username. Overrides `private.user`. Sets the `PAST
 
 ### programs.naste-client.private.pass
 
-Password for private pastes. Sets the `PASTE_PASS` environment variable.
+Password for private pastes. Sets the `NASTE_PASS` environment variable.
 
 **Type:** string  
 **Default:** `""`  
@@ -172,7 +172,7 @@ Password for private pastes. Sets the `PASTE_PASS` environment variable.
 
 ### programs.naste-client.private.passFile
 
-Path to a file containing the password. Overrides `private.pass`. Sets the `PASTE_PASS_FILE` environment variable.
+Path to a file containing the password. Overrides `private.pass`. Sets the `NASTE_PASS_FILE` environment variable.
 
 **Type:** null or path  
 **Default:** `null`  
@@ -201,7 +201,7 @@ sops.secrets."naste/pass" = {
 Secrets are deployed to `/run/secrets/naste/user` and `/run/secrets/naste/pass`. The `naste` group has read access (mode 0440).
 
 !!! note "First deploy after adding secrets"
-    After the first deploy with naste secrets, start a new SSH session. The `PASTE_USER_FILE` and `PASTE_PASS_FILE` session variables are set by home-manager at login. Existing sessions won't have them until you relogin.
+    After the first deploy with naste secrets, start a new SSH session. The `NASTE_USER_FILE` and `NASTE_PASS_FILE` session variables are set by home-manager at login. Existing sessions won't have them until you relogin.
 
 ## Service Hardening
 

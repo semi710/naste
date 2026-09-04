@@ -45,8 +45,8 @@ both nix and go. Run `just fmt` or `nix develop -c treefmt`.
 
 ## Secrets
 
-Private paste auth via `PRIVATE_USER` / `PRIVATE_PASS` env vars, or
-`PRIVATE_USER_FILE` / `PRIVATE_PASS_FILE` for sops-nix integration.
+Private paste auth via `NASTE_PRIVATE_USER` / `NASTE_PRIVATE_PASS` env vars, or
+`NASTE_PRIVATE_USER_FILE` / `NASTE_PRIVATE_PASS_FILE` for sops-nix integration.
 
 ## Naming
 

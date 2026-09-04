@@ -25,7 +25,7 @@ The naste flake provides packages, apps, an overlay, and modules for Nix-based d
 nix run github:semi710/naste#naste-server
 
 # With custom env vars
-PORT=9090 DATA_DIR=/tmp/naste-data nix run github:semi710/naste#naste-server
+NASTE_PORT=9090 NASTE_DATA_DIR=/tmp/naste-data nix run github:semi710/naste#naste-server
 ```
 
 ### CLI
@@ -76,7 +76,7 @@ The deploy script:
 
 1. Pulls the latest Docker image from GHCR
 2. Reads config from `/etc/naste-server/env` (persists across deploys)
-3. Prompts for `PRIVATE_USER`, `PRIVATE_PASS`, `PORT` on first run
+3. Prompts for `NASTE_PRIVATE_USER`, `NASTE_PRIVATE_PASS`, `NASTE_PORT` on first run
 4. Stops and removes existing container
 5. Starts new container with security hardening (read-only, cap-drop, no-new-privileges)
 6. Config is saved to `/etc/naste-server/env` with mode 0600

@@ -73,14 +73,14 @@ The `naste-server` binary hosts the paste service on port 8080. It stores pastes
     nix run github:semi710/naste#naste-server
 
     # With custom env vars
-    PORT=9090 DATA_DIR=/tmp/naste-data nix run github:semi710/naste#naste-server
+    NASTE_PORT=9090 NASTE_DATA_DIR=/tmp/naste-data nix run github:semi710/naste#naste-server
     ```
 
 === "Binary"
 
     ```bash
     go build -o naste-server .
-    PORT=8080 DATA_DIR=./data ./naste-server
+    NASTE_PORT=8080 NASTE_DATA_DIR=./data ./naste-server
     ```
 
 === "NixOS module"
@@ -167,8 +167,8 @@ All writes are atomic (temp file + rename). No partial states.
 
 The CLI reads configuration from (in order of precedence):
 
-1. `PASTE_ENDPOINT` env var
-2. `PASTE_USER` / `PASTE_PASS` / `PASTE_USER_FILE` / `PASTE_PASS_FILE` env vars
+1. `NASTE_ENDPOINT` env var
+2. `NASTE_USER` / `NASTE_PASS` / `NASTE_USER_FILE` / `NASTE_PASS_FILE` env vars
 3. `~/.config/naste/config.toml`
 4. Built-in default: `https://paste.semi.sh`
 

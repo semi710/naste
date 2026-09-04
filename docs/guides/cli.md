@@ -33,7 +33,7 @@ The `naste` CLI client sends text to a paste server and returns a URL. It can al
 
 === "Home Manager"
 
-    Add `naste` to `home.packages` and set `PASTE_ENDPOINT` via sessionVariables.
+    Add `naste` to `home.packages` and set `NASTE_ENDPOINT` via sessionVariables.
 
 ## Fetching Pastes
 
@@ -49,7 +49,7 @@ naste get -p hello
 # Equivalent: curl -u admin:secret https://paste.semi.sh/private/hello
 ```
 
-`naste get -p` reads credentials from `PASTE_USER`/`PASTE_PASS` env vars (or `PASTE_USER_FILE`/`PASTE_PASS_FILE` for sops-nix). If no credentials are configured, it prompts for username and password interactively. No need to remember the `/private/` URL prefix or pass `-u` flags manually.
+`naste get -p` reads credentials from `NASTE_USER`/`NASTE_PASS` env vars (or `NASTE_USER_FILE`/`NASTE_PASS_FILE` for sops-nix). If no credentials are configured, it prompts for username and password interactively. No need to remember the `/private/` URL prefix or pass `-u` flags manually.
 
 ## Listing Pastes
 
@@ -134,11 +134,11 @@ Environment variables override the config file:
 
 | Variable | Description |
 |----------|-------------|
-| `PASTE_ENDPOINT` | Server URL (default: `https://paste.semi.sh`) |
-| `PASTE_USER` | Username for private pastes |
-| `PASTE_PASS` | Password for private pastes |
-| `PASTE_USER_FILE` | File containing username (overrides `PASTE_USER`) |
-| `PASTE_PASS_FILE` | File containing password (overrides `PASTE_PASS`) |
+| `NASTE_ENDPOINT` | Server URL (default: `https://paste.semi.sh`) |
+| `NASTE_USER` | Username for private pastes |
+| `NASTE_PASS` | Password for private pastes |
+| `NASTE_USER_FILE` | File containing username (overrides `NASTE_USER`) |
+| `NASTE_PASS_FILE` | File containing password (overrides `NASTE_PASS`) |
 
 File-based credentials take precedence over inline env vars. File contents are trimmed of whitespace. Use with sops-nix for secret management.
 

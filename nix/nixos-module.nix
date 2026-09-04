@@ -130,18 +130,18 @@
             Group = "naste";
             ExecStart = lib.getExe' cfg.package "naste-server";
             Environment = [
-              "PORT=${toString cfg.port}"
-              "DATA_DIR=${cfg.dataDir}"
-              "MAX_PASTE_SIZE=${toString cfg.maxPasteSize}"
+              "NASTE_PORT=${toString cfg.port}"
+              "NASTE_DATA_DIR=${cfg.dataDir}"
+              "NASTE_MAX_PASTE_SIZE=${toString cfg.maxPasteSize}"
             ]
             ++ lib.optional (
               cfg.private.user != "" && cfg.private.userFile == null
-            ) "PRIVATE_USER=${cfg.private.user}"
+            ) "NASTE_PRIVATE_USER=${cfg.private.user}"
             ++ lib.optional (
               cfg.private.pass != "" && cfg.private.passFile == null
-            ) "PRIVATE_PASS=${cfg.private.pass}"
-            ++ lib.optional (cfg.private.userFile != null) "PRIVATE_USER_FILE=${cfg.private.userFile}"
-            ++ lib.optional (cfg.private.passFile != null) "PRIVATE_PASS_FILE=${cfg.private.passFile}";
+            ) "NASTE_PRIVATE_PASS=${cfg.private.pass}"
+            ++ lib.optional (cfg.private.userFile != null) "NASTE_PRIVATE_USER_FILE=${cfg.private.userFile}"
+            ++ lib.optional (cfg.private.passFile != null) "NASTE_PRIVATE_PASS_FILE=${cfg.private.passFile}";
             Restart = "on-failure";
             RestartSec = 5;
             NoNewPrivileges = true;
@@ -157,23 +157,23 @@
 
       (lib.mkIf clientCfg.enable {
         environment.systemPackages = [ clientCfg.package ];
-        environment.variables.PASTE_ENDPOINT = clientCfg.endpoint;
+        environment.variables.NASTE_ENDPOINT = clientCfg.endpoint;
       })
 
       (lib.mkIf (clientCfg.enable && clientCfg.private.user != "") {
-        environment.variables.PASTE_USER = clientCfg.private.user;
+        environment.variables.NASTE_USER = clientCfg.private.user;
       })
 
       (lib.mkIf (clientCfg.enable && clientCfg.private.userFile != null) {
-        environment.variables.PASTE_USER_FILE = clientCfg.private.userFile;
+        environment.variables.NASTE_USER_FILE = clientCfg.private.userFile;
       })
 
       (lib.mkIf (clientCfg.enable && clientCfg.private.pass != "") {
-        environment.variables.PASTE_PASS = clientCfg.private.pass;
+        environment.variables.NASTE_PASS = clientCfg.private.pass;
       })
 
       (lib.mkIf (clientCfg.enable && clientCfg.private.passFile != null) {
-        environment.variables.PASTE_PASS_FILE = clientCfg.private.passFile;
+        environment.variables.NASTE_PASS_FILE = clientCfg.private.passFile;
       })
 
       {

@@ -309,21 +309,21 @@ func loadConfig() Config {
 		}
 	}
 
-	if v := os.Getenv("PASTE_ENDPOINT"); v != "" {
+	if v := os.Getenv("NASTE_ENDPOINT"); v != "" {
 		cfg.Endpoint = v
 	}
-	if v := os.Getenv("PASTE_USER"); v != "" {
+	if v := os.Getenv("NASTE_USER"); v != "" {
 		cfg.User = v
 	}
-	if v := os.Getenv("PASTE_PASS"); v != "" {
+	if v := os.Getenv("NASTE_PASS"); v != "" {
 		cfg.Password = v
 	}
-	if f := os.Getenv("PASTE_USER_FILE"); f != "" {
+	if f := os.Getenv("NASTE_USER_FILE"); f != "" {
 		if b, err := os.ReadFile(f); err == nil {
 			cfg.User = strings.TrimSpace(string(b))
 		}
 	}
-	if f := os.Getenv("PASTE_PASS_FILE"); f != "" {
+	if f := os.Getenv("NASTE_PASS_FILE"); f != "" {
 		if b, err := os.ReadFile(f); err == nil {
 			cfg.Password = strings.TrimSpace(string(b))
 		}

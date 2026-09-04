@@ -78,7 +78,7 @@ hm.sops.secrets."naste/pass" = {
 ```
 
 !!! note "First deploy after adding secrets"
-    After the first deploy with naste secrets, start a new SSH session. The `PASTE_USER_FILE` and `PASTE_PASS_FILE` session variables are set by home-manager at login. Existing sessions won't have them until you relogin.
+    After the first deploy with naste secrets, start a new SSH session. The `NASTE_USER_FILE` and `NASTE_PASS_FILE` session variables are set by home-manager at login. Existing sessions won't have them until you relogin.
 
 ## Options: services.naste-server
 
@@ -169,7 +169,7 @@ Paste server endpoint URL. **Required** when enabled. The build fails with an as
 
 ### programs.naste-client.private.user
 
-Username for private pastes. Sets the `PASTE_USER` session variable.
+Username for private pastes. Sets the `NASTE_USER` session variable.
 
 **Type:** string  
 **Default:** `""`  
@@ -177,7 +177,7 @@ Username for private pastes. Sets the `PASTE_USER` session variable.
 
 ### programs.naste-client.private.userFile
 
-Path to a file containing the username. Overrides `private.user`. Sets the `PASTE_USER_FILE` session variable.
+Path to a file containing the username. Overrides `private.user`. Sets the `NASTE_USER_FILE` session variable.
 
 **Type:** null or path  
 **Default:** `null`  
@@ -185,7 +185,7 @@ Path to a file containing the username. Overrides `private.user`. Sets the `PAST
 
 ### programs.naste-client.private.pass
 
-Password for private pastes. Sets the `PASTE_PASS` session variable.
+Password for private pastes. Sets the `NASTE_PASS` session variable.
 
 **Type:** string  
 **Default:** `""`  
@@ -193,7 +193,7 @@ Password for private pastes. Sets the `PASTE_PASS` session variable.
 
 ### programs.naste-client.private.passFile
 
-Path to a file containing the password. Overrides `private.pass`. Sets the `PASTE_PASS_FILE` session variable.
+Path to a file containing the password. Overrides `private.pass`. Sets the `NASTE_PASS_FILE` session variable.
 
 **Type:** null or path  
 **Default:** `null`  
