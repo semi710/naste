@@ -25,8 +25,10 @@
               "/data/paste" = { };
             };
           };
-          extraCommands = ''
-            mkdir -p data/paste/public data/paste/private data/paste/metadata
+          enableFakechroot = true;
+          fakeRootCommands = ''
+            mkdir -p data/paste/public data/paste/private data/paste/metadata/public data/paste/metadata/private
+            chown -R 1000:1000 data/paste
           '';
         };
     };

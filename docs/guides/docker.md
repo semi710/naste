@@ -12,6 +12,12 @@ docker run -d \
   ghcr.io/semi710/naste-server:latest
 ```
 
+The container runs as UID 1000. Bind-mounted host directories must be writable by that user:
+
+```bash
+mkdir -p /var/lib/naste/data && chown 1000:1000 /var/lib/naste/data
+```
+
 ## Tags
 
 - `latest` - tracks master

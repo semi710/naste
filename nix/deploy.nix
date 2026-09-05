@@ -37,6 +37,7 @@
             echo "[deploy] Pulling latest image..."
             docker pull "$IMAGE:latest"
             mkdir -p "$DATA_DIR"
+            chown -R 1000:1000 "$DATA_DIR"
             
             # Load config: env file > existing container > defaults
             PORT="8080"
