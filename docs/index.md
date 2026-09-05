@@ -115,6 +115,9 @@ cat deploy.sh | naste --slug deploy
 # Private paste (requires server auth config)
 cat secrets.env | naste --private --slug secrets
 
+# Burner paste (auto-deletes after first view)
+cat one-time-token.txt | naste --burner 1
+
 # Force overwrite existing slug
 naste updated.go --force --slug mycode
 
@@ -125,11 +128,14 @@ naste main.go
 ## Features
 
 - :fontawesome-solid-database: **Zero Database** - Filesystem-based storage. No PostgreSQL, no MongoDB, no Redis.
+- :fontawesome-solid-fire: **Burner Pastes** - Auto-delete after N views. One-time secrets with no cleanup job: `naste --burner 1`.
 - :fontawesome-solid-lock: **Private Pastes** - HTTP Basic Auth for sensitive content. No accounts needed.
-- :fontawesome-solid-link: **Custom Slugs** - Readable URLs like `/deploy-script` instead of random IDs.
+- :fontawesome-solid-link: **Custom Slugs** - Readable URLs like `/deploy.sh`, dots allowed for file-extension names.
 - :fontawesome-solid-code: **Syntax Highlighting** - Auto-detects language from file extension. Dark theme in browser.
+- :fontawesome-solid-download: **Raw & Download** - Every paste has raw and download links. No JavaScript.
+- :fontawesome-solid-terminal: **Full CLI** - `get`, `ls` and `rm` subcommands for fetching and managing pastes.
 - :fontawesome-solid-box: **Single Binary** - One Go binary. Deploy anywhere in seconds.
-- :fontawesome-brands-docker: **Docker Ready** - Multi-arch images (amd64 + arm64) via GitHub Actions.
+- :fontawesome-brands-docker: **Docker Ready** - Multi-arch images (amd64 + arm64), version-tagged on releases.
 - :fontawesome-brands-linux: **NixOS Module** - Declarative system service with sops-nix secret support.
 - :fontawesome-solid-house: **Home Manager** - Run as a user service, no root required.
 

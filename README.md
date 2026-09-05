@@ -21,7 +21,20 @@ https://paste.semi.sh/abc123
 
 $ curl https://paste.semi.sh/abc123
 hello world
+
+$ cat secret.txt | naste --private --burner 1
+https://paste.semi.sh/private/x7Kp2q   # deleted after first view
 ```
+
+## Features
+
+- **Burner pastes** - auto-delete after N views, one-time secrets with no cleanup job
+- **Private pastes** - HTTP Basic Auth, no accounts needed
+- **Custom slugs** - readable URLs with file extensions (`naste --slug deploy.sh`)
+- **Syntax highlighting** - auto-detected from file extension, dark theme in browser
+- **Full CLI** - `naste get`, `naste ls`, `naste rm` for managing pastes
+- **Zero dependencies** - Go stdlib only, single static binary
+- **Docker / NixOS / Home Manager** - multi-arch images version-tagged on releases, declarative modules with sops-nix
 
 ## Install
 

@@ -333,6 +333,9 @@ naste file.txt -s myfile
 <span class="comment"># Private paste</span>
 naste secrets.env -p -s secrets
 
+<span class="comment"># Burner paste (auto-deletes after 1 view)</span>
+naste one-time-token.txt -b 1
+
 <span class="comment"># Force overwrite</span>
 naste updated.go -f -s mycode
 
@@ -354,14 +357,24 @@ cat code.txt | naste -l go</code></pre>
       <p>HTTP Basic Auth for sensitive content. No accounts needed.</p>
     </div>
     <div class="feature">
+      <div class="feature-icon">&#128293;</div>
+      <h3>Burner Pastes</h3>
+      <p>Auto-delete after N views. One-time secrets, zero cleanup.</p>
+    </div>
+    <div class="feature">
       <div class="feature-icon">&#127991;&#65039;</div>
       <h3>Custom Slugs</h3>
-      <p>Readable URLs like <code class="inline-code">/deploy-script</code> instead of random IDs.</p>
+      <p>Readable URLs like <code class="inline-code">/deploy.sh</code> instead of random IDs.</p>
     </div>
     <div class="feature">
       <div class="feature-icon">&#127912;</div>
       <h3>Syntax Highlighting</h3>
       <p>Auto-detects language from file extension. Dark theme in browser.</p>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">&#128187;</div>
+      <h3>Full CLI</h3>
+      <p>get, ls and rm subcommands. Manage pastes without leaving the terminal.</p>
     </div>
     <div class="feature">
       <div class="feature-icon">&#128230;</div>
