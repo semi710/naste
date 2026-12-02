@@ -26,6 +26,10 @@ func main() {
 
 	h := handlers.NewHandler(cfg, store)
 
+	sweepCtx, sweepCancel := context.WithCancel(context.Background())
+	defer sweepCancel()
+	go store.SweepExpired(sweepCtx, time.Minute)
+
 	mux := http.NewServeMux()
 	h.RegisterRoutes(mux)
 

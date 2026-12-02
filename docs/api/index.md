@@ -16,6 +16,7 @@ POST /api/paste
 | `X-Private` | No | Set to `true` for private paste |
 | `X-Lang` | No | Language for syntax highlighting |
 | `X-Burner` | No | Burner paste: deleted after N views |
+| `X-TTL` | No | Auto-delete after a duration (e.g. `30m`, `24h`, `7d`) |
 
 ### Body
 
@@ -82,6 +83,11 @@ curl -X POST https://paste.semi.sh/api/paste \
 curl -X POST https://paste.semi.sh/api/paste \
   -H "X-Burner: 3" \
   -d "one-time secret"
+
+# Auto-delete after 24 hours
+curl -X POST https://paste.semi.sh/api/paste \
+  -H "X-TTL: 24h" \
+  -d "temporary note"
 ```
 
 ### No Binary? Use curl
@@ -147,7 +153,8 @@ Returns metadata for all public and private pastes. Requires admin auth (`NASTE_
       "lang": "go",
       "created_at": "2026-06-30T12:00:00Z",
       "size": 11,
-      "ttl": "never"
+      "expires_at": "2026-07-01T12:00:00Z",
+      "burn_count": 0
     }
   ],
   "private": [
@@ -157,13 +164,13 @@ Returns metadata for all public and private pastes. Requires admin auth (`NASTE_
       "lang": "",
       "created_at": "2026-06-30T12:01:00Z",
       "size": 7,
-      "ttl": "never"
+      "burn_count": 0
     }
   ]
 }
 ```
 
-Each entry mirrors the `models.Paste` fields. An empty scope returns `[]`.
+Each entry mirrors the `models.Paste` fields. `expires_at` is only present for TTL pastes. An empty scope returns `[]`.
 
 ### Response: 401 Unauthorized
 
@@ -340,6 +347,7 @@ All errors return JSON with an `error` field:
 | Status | Error | Cause |
 |--------|-------|-------|
 | 400 | `invalid_slug` | Slug contains invalid characters or is reserved |
+| 400 | `invalid_ttl` | `X-TTL` is not a valid duration (e.g. `30m`, `24h`, `7d`) |
 | 401 | (empty) | Missing or invalid admin auth (private paste access, list, delete) |
 | 403 | `private_auth_not_configured` | Private paste / admin action requested but server has no auth |
 | 404 | (empty) | Paste not found |

@@ -48,6 +48,7 @@ func main() {
 		versionOpt bool
 		langOpt    string
 		burnerOpt  int
+		ttlOpt     string
 	)
 
 	// Define flags
@@ -61,6 +62,8 @@ func main() {
 	flag.StringVar(&langOpt, "l", "", "(shorthand)")
 	flag.IntVar(&burnerOpt, "burner", 0, "Burner paste: auto-delete after N accesses")
 	flag.IntVar(&burnerOpt, "b", 0, "(shorthand)")
+	flag.StringVar(&ttlOpt, "ttl", "", "Auto-delete the paste after a duration (e.g. 30m, 24h, 7d)")
+	flag.StringVar(&ttlOpt, "t", "", "(shorthand)")
 	flag.BoolVar(&versionOpt, "version", false, "Print version and exit")
 	flag.BoolVar(&versionOpt, "v", false, "(shorthand)")
 
@@ -89,6 +92,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "  -l, --lang string     Language for syntax highlighting\n")
 		fmt.Fprintf(os.Stderr, "                          (auto-detected from file extension if not set)\n")
 		fmt.Fprintf(os.Stderr, "  -b, --burner int      Auto-delete paste after N accesses\n")
+		fmt.Fprintf(os.Stderr, "  -t, --ttl string      Auto-delete paste after a duration (e.g. 30m, 24h, 7d)\n")
 		fmt.Fprintf(os.Stderr, "  -v, --version         Print version and exit\n")
 		fmt.Fprintf(os.Stderr, "  -h, --help            Show this help message\n")
 	}
@@ -148,21 +152,21 @@ func main() {
 
 	// First request: POST (or PUT if forcing overwrite)
 	url, method := buildRequest(endpoint, slug, force)
-	resp, body := doRequest(cfg, method, url, content, slug, private, force, langOpt, burnerOpt)
+	resp, body := doRequest(cfg, method, url, content, slug, private, force, langOpt, burnerOpt, ttlOpt)
 	defer func() { _ = resp.Body.Close() }()
 
 	// Handle slug conflict with interactive prompt
 	if resp.StatusCode == http.StatusConflict && slug != "" && !force {
 		if promptOverwrite(slug) {
 			url = fmt.Sprintf("%s/api/paste/%s", endpoint, slug)
-			resp, body = doRequest(cfg, http.MethodPut, url, content, slug, private, true, langOpt, burnerOpt)
+			resp, body = doRequest(cfg, http.MethodPut, url, content, slug, private, true, langOpt, burnerOpt, ttlOpt)
 			defer func() { _ = resp.Body.Close() }()
 
 			// If PUT returns 404, the slug exists in the other scope, not this one.
 			// Fall back to POST to create a new paste in this scope.
 			if resp.StatusCode == http.StatusNotFound {
 				url, method = buildRequest(endpoint, slug, false)
-				resp, body = doRequest(cfg, method, url, content, slug, private, false, langOpt, burnerOpt)
+				resp, body = doRequest(cfg, method, url, content, slug, private, false, langOpt, burnerOpt, ttlOpt)
 				defer func() { _ = resp.Body.Close() }()
 			}
 		} else {
@@ -221,7 +225,7 @@ func buildRequest(endpoint, slug string, force bool) (string, string) {
 	return fmt.Sprintf("%s/api/paste", endpoint), http.MethodPost
 }
 
-func doRequest(cfg Config, method, url string, content []byte, slug string, private, force bool, lang string, burner int) (*http.Response, []byte) {
+func doRequest(cfg Config, method, url string, content []byte, slug string, private, force bool, lang string, burner int, ttl string) (*http.Response, []byte) {
 	req, err := http.NewRequest(method, url, bytes.NewReader(content))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "create request: %v\n", err)
@@ -239,6 +243,9 @@ func doRequest(cfg Config, method, url string, content []byte, slug string, priv
 	}
 	if burner > 0 {
 		req.Header.Set("X-Burner", strconv.Itoa(burner))
+	}
+	if ttl != "" {
+		req.Header.Set("X-TTL", ttl)
 	}
 	if cfg.User != "" && cfg.Password != "" {
 		req.SetBasicAuth(cfg.User, cfg.Password)

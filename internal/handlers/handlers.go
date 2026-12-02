@@ -148,7 +148,16 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 		Private:   scope == storage.ScopePrivate,
 		Lang:      r.Header.Get("X-Lang"),
 		CreatedAt: time.Now().UTC(),
-		TTL:       "never",
+	}
+
+	if ttl := r.Header.Get("X-TTL"); ttl != "" {
+		d, err := utils.ParseTTL(ttl)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_ttl"})
+			return
+		}
+		t := time.Now().UTC().Add(d)
+		paste.ExpiresAt = &t
 	}
 
 	if bc := r.Header.Get("X-Burner"); bc != "" {
@@ -190,6 +199,11 @@ func (h *Handler) OverwritePaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if meta, err := h.store.Get(slug, scope); err == nil && isExpired(meta) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "slug_not_found_in_scope"})
+		return
+	}
+
 	content, err := io.ReadAll(r.Body)
 	if err != nil {
 		if strings.Contains(err.Error(), "http: request body too large") {
@@ -202,7 +216,17 @@ func (h *Handler) OverwritePaste(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.Body.Close()
 
-	if err := h.store.Overwrite(slug, strings.NewReader(string(content)), scope); err != nil {
+	var ttl time.Duration
+	if v := r.Header.Get("X-TTL"); v != "" {
+		d, err := utils.ParseTTL(v)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_ttl"})
+			return
+		}
+		ttl = d
+	}
+
+	if err := h.store.Overwrite(slug, strings.NewReader(string(content)), scope, ttl); err != nil {
 		log.Printf("overwrite paste: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
@@ -269,7 +293,7 @@ func (h *Handler) GetPublicPaste(w http.ResponseWriter, r *http.Request) {
 	}
 
 	meta, err := h.store.Get(slug, storage.ScopePublic)
-	if err != nil || meta.Private {
+	if err != nil || meta.Private || isExpired(meta) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -318,7 +342,7 @@ func (h *Handler) GetPrivatePaste(w http.ResponseWriter, r *http.Request) {
 	}
 
 	meta, err := h.store.Get(slug, storage.ScopePrivate)
-	if err != nil {
+	if err != nil || isExpired(meta) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -356,6 +380,11 @@ func (h *Handler) GetPrivatePaste(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'")
 	w.WriteHeader(http.StatusOK)
 	_, _ = fmt.Fprintf(w, pasteViewHTML, slug, slug, slug, formatSize(meta.Size), highlighted)
+}
+
+// isExpired reports whether a paste's TTL has passed.
+func isExpired(p *models.Paste) bool {
+	return p.ExpiresAt != nil && p.ExpiresAt.Before(time.Now())
 }
 
 func (h *Handler) LandingPage(w http.ResponseWriter, r *http.Request) {

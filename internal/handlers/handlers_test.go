@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/semi710/nastebin/internal/config"
 	"github.com/semi710/nastebin/internal/models"
@@ -404,5 +405,57 @@ func TestDeletePasteNotFound(t *testing.T) {
 	// Idempotent delete: missing paste is still 200.
 	if w.Code != http.StatusOK {
 		t.Errorf("status = %d, want %d (idempotent)", w.Code, http.StatusOK)
+	}
+}
+
+func TestTTLPaste(t *testing.T) {
+	h := newTestHandler(t)
+
+	req := httptest.NewRequest("POST", "/api/paste", strings.NewReader("fleeting"))
+	req.Header.Set("X-Slug", "fleeting")
+	req.Header.Set("X-TTL", "1ms")
+	w := httptest.NewRecorder()
+	h.CreatePaste(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create status = %d", w.Code)
+	}
+
+	time.Sleep(10 * time.Millisecond)
+
+	req = httptest.NewRequest("GET", "/fleeting", nil)
+	req.SetPathValue("slug", "fleeting")
+	w = httptest.NewRecorder()
+	h.GetPublicPaste(w, req)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("expired paste status = %d, want 404", w.Code)
+	}
+
+	// Before expiry the paste must be reachable, proving the 404 is from TTL.
+	h2 := newTestHandler(t)
+	req = httptest.NewRequest("POST", "/api/paste", strings.NewReader("fleeting"))
+	req.Header.Set("X-Slug", "fresh")
+	req.Header.Set("X-TTL", "1h")
+	w = httptest.NewRecorder()
+	h2.CreatePaste(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create status = %d", w.Code)
+	}
+	req = httptest.NewRequest("GET", "/fresh", nil)
+	req.SetPathValue("slug", "fresh")
+	w = httptest.NewRecorder()
+	h2.GetPublicPaste(w, req)
+	if w.Code != http.StatusOK {
+		t.Errorf("unexpired paste status = %d, want 200", w.Code)
+	}
+}
+
+func TestInvalidTTL(t *testing.T) {
+	h := newTestHandler(t)
+	req := httptest.NewRequest("POST", "/api/paste", strings.NewReader("x"))
+	req.Header.Set("X-TTL", "soon")
+	w := httptest.NewRecorder()
+	h.CreatePaste(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", w.Code)
 	}
 }

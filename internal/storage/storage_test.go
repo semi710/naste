@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/semi710/nastebin/internal/config"
 	"github.com/semi710/nastebin/internal/models"
@@ -95,7 +96,7 @@ func TestOverwrite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.Overwrite("ow", strings.NewReader("new content"), ScopePublic); err != nil {
+	if err := s.Overwrite("ow", strings.NewReader("new content"), ScopePublic, 0); err != nil {
 		t.Fatalf("Overwrite: %v", err)
 	}
 
@@ -274,5 +275,26 @@ func TestBurnDecrementNoOpOnNonBurner(t *testing.T) {
 	meta, _ := s.Get("normal", ScopePublic)
 	if meta.BurnCount != 0 {
 		t.Errorf("BurnCount = %d, want 0", meta.BurnCount)
+	}
+}
+
+func TestSweepExpired(t *testing.T) {
+	s := newTestStore(t)
+	expired := time.Now().Add(-1 * time.Minute)
+	p := &models.Paste{Slug: "gone", ExpiresAt: &expired}
+	if err := s.Save(p, strings.NewReader("bye")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(&models.Paste{Slug: "stay"}, strings.NewReader("hi")); err != nil {
+		t.Fatal(err)
+	}
+
+	s.sweepOnce()
+
+	if s.Exists("gone", ScopePublic) {
+		t.Error("expired paste not swept")
+	}
+	if !s.Exists("stay", ScopePublic) {
+		t.Error("unexpired paste swept")
 	}
 }

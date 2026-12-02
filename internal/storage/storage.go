@@ -1,13 +1,16 @@
 package storage
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/semi710/nastebin/internal/config"
 	"github.com/semi710/nastebin/internal/models"
@@ -182,8 +185,9 @@ func (s *Store) Save(p *models.Paste, content io.Reader) error {
 	return s.writeMetadata(p)
 }
 
-// Overwrite replaces an existing paste's content in the same scope.
-func (s *Store) Overwrite(slug string, content io.Reader, scope Scope) error {
+// Overwrite replaces an existing paste's content in the same scope. A positive
+// ttl resets the expiry; zero keeps the existing one.
+func (s *Store) Overwrite(slug string, content io.Reader, scope Scope, ttl time.Duration) error {
 	if err := validateSlug(slug); err != nil {
 		return err
 	}
@@ -202,7 +206,46 @@ func (s *Store) Overwrite(slug string, content io.Reader, scope Scope) error {
 	}
 
 	p.Size = n
+	if ttl > 0 {
+		t := time.Now().UTC().Add(ttl)
+		p.ExpiresAt = &t
+	}
 	return s.writeMetadata(p)
+}
+
+// SweepExpired periodically deletes pastes whose ExpiresAt has passed, until
+// the context is cancelled.
+func (s *Store) SweepExpired(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.sweepOnce()
+		}
+	}
+}
+
+func (s *Store) sweepOnce() {
+	for _, scope := range []Scope{ScopePublic, ScopePrivate} {
+		pastes, err := s.List(scope)
+		if err != nil {
+			log.Printf("sweep: list %s: %v", scope, err)
+			continue
+		}
+		for _, p := range pastes {
+			if p.ExpiresAt == nil || p.ExpiresAt.After(time.Now()) {
+				continue
+			}
+			if err := s.Delete(p.Slug, scope); err != nil {
+				log.Printf("sweep: delete %s/%s: %v", scope, p.Slug, err)
+				continue
+			}
+			log.Printf("swept expired %s/%s", scope, p.Slug)
+		}
+	}
 }
 
 // List returns metadata for all pastes in the given scope, sorted by slug.
