@@ -91,6 +91,10 @@ pre{background:#161b22;border:1px solid #30363d;border-radius:6px;padding:1rem;o
 .drop-slug:focus{outline:none;border-color:#22d3ee}
 .drop-status button{background:#161b22;color:#58a6ff;border:1px solid #30363d;border-radius:4px;padding:.1rem .5rem;margin-left:.5rem;cursor:pointer;font-family:inherit;font-size:.85rem}
 .drop-msg{margin:.25rem 0 0;color:#f85149;font-size:.85rem;min-height:1.2rem}
+.drop.text{cursor:default;padding:1.25rem;text-align:left}
+.drop-text{width:100%;min-height:10rem;background:#0d1117;color:#e2e4e8;border:1px solid #30363d;border-radius:6px;padding:.75rem;font-family:inherit;font-size:.9rem;line-height:1.5;resize:vertical}
+.drop-text:focus{outline:none;border-color:#22d3ee}
+.drop-sub a{color:#58a6ff}
 .warn{background:rgba(248,81,73,.1);border:1px solid #f85149;color:#f85149;border-radius:6px;padding:.75rem 1rem;margin-bottom:1.5rem;font-size:.9rem}
 </style>
 </head>
@@ -103,7 +107,11 @@ __STORAGE_WARNING__
 <div id="drop" class="drop">
 <input type="file" id="file" hidden>
 <p class="drop-title" id="title">drop a file here</p>
-<p class="drop-sub">or tap to browse</p>
+<p class="drop-sub">or tap to browse &middot; <a href="#" id="textbtn">type text</a></p>
+</div>
+<div id="textpanel" class="drop text" hidden>
+<textarea id="text" class="drop-text" placeholder="type or paste text here..." spellcheck="false"></textarea>
+<p class="drop-sub"><a href="#" id="filebtn">attach a file instead</a> &middot; language: <span id="langhint">auto</span></p>
 </div>
 <p class="drop-status" id="status"></p>
 <p class="drop-msg" id="msg"></p>
@@ -177,7 +185,11 @@ const landingJS = `(function () {
 	var title = document.getElementById('title')
 	var controls = document.getElementById('status')
 	var msg = document.getElementById('msg')
+	var textPanel = document.getElementById('textpanel')
+	var textEl = document.getElementById('text')
+	var langHint = document.getElementById('langhint')
 	var pending = null
+	var slugInput = null
 
 	var langByExt = {
 		go: 'go', py: 'python', js: 'javascript', ts: 'typescript', rs: 'rust',
@@ -189,6 +201,65 @@ const landingJS = `(function () {
 	var errorText = {
 		slug_exists: 'slug already exists',
 		invalid_slug: 'invalid slug: use letters, digits, dots, dashes, underscores'
+	}
+
+	function textMode() { return !textPanel.hidden }
+
+	function extOf(name) {
+		var i = name.lastIndexOf('.')
+		return i < 0 ? '' : name.slice(i + 1).toLowerCase()
+	}
+
+	// High-confidence content signals only; falls back to no language.
+	function detectTextLang(text) {
+		var head = text.slice(0, 500)
+		if (/^#!.*\b(?:ba|z|k)?sh\b/m.test(head)) return 'bash'
+		if (/^#!.*python/m.test(head)) return 'python'
+		if (/^package\s+\w+/m.test(head) && /\bfunc\s/m.test(head)) return 'go'
+		if (/^<!DOCTYPE html|^<html/im.test(head)) return 'html'
+		if (/^\s*def\s+\w+\(/m.test(head) && /\bimport\s/m.test(head)) return 'python'
+		if (/^\s*{\s*"/.test(head) && /":\s*"/.test(head)) return 'json'
+		if (/\bSELECT\b.+\bFROM\b/im.test(head)) return 'sql'
+		return ''
+	}
+
+	// Slug extension wins, then the file name, then content detection.
+	function langFor(body, name, slug) {
+		if (slug && langByExt[extOf(slug)]) return langByExt[extOf(slug)]
+		if (name && langByExt[extOf(name)]) return langByExt[extOf(name)]
+		if (typeof body === 'string') return detectTextLang(body)
+		return ''
+	}
+
+	function updateLangHint() {
+		if (!textMode()) return
+		var lang = langFor(textEl.value, '', slugInput ? slugInput.value.trim() : '')
+		langHint.textContent = lang || 'auto'
+	}
+
+	document.getElementById('textbtn').addEventListener('click', function (e) {
+		e.preventDefault()
+		e.stopPropagation()
+		drop.hidden = true
+		textPanel.hidden = false
+		msg.textContent = ''
+		showControls('', false)
+		textEl.focus()
+	})
+
+	document.getElementById('filebtn').addEventListener('click', function (e) {
+		e.preventDefault()
+		textPanel.hidden = true
+		drop.hidden = false
+		resetDrop()
+	})
+
+	function resetDrop() {
+		pending = null
+		drop.classList.remove('done')
+		title.textContent = 'drop a file here'
+		controls.textContent = ''
+		msg.textContent = ''
 	}
 
 	drop.addEventListener('click', function () { input.click() })
@@ -205,6 +276,7 @@ const landingJS = `(function () {
 	input.addEventListener('change', function () {
 		if (input.files.length > 0) stage(input.files[0])
 	})
+	textEl.addEventListener('input', updateLangHint)
 
 	function stage(file) {
 		pending = file
@@ -224,32 +296,55 @@ const landingJS = `(function () {
 		slug.autocomplete = 'off'
 		slug.spellcheck = false
 		slug.value = prev
+		slug.oninput = updateLangHint
 		var send = document.createElement('button')
 		send.textContent = 'upload'
-		send.onclick = function () { upload(pending, slug.value.trim()) }
+		send.onclick = function () { doUpload(slug.value.trim()) }
 		slug.onkeydown = function (e) {
-			if (e.key === 'Enter') upload(pending, slug.value.trim())
+			if (e.key === 'Enter') doUpload(slug.value.trim())
 		}
 		controls.appendChild(slug)
 		controls.appendChild(send)
 		if (exists) {
 			var ow = document.createElement('button')
 			ow.textContent = 'overwrite'
-			ow.onclick = function () { overwrite(pending, slug.value.trim()) }
+			ow.onclick = function () { doOverwrite(slug.value.trim()) }
 			controls.appendChild(ow)
 		}
+		slugInput = slug
+		updateLangHint()
 	}
 
-	function langHeaders(file) {
-		var ext = file.name.split('.').pop().toLowerCase()
-		return langByExt[ext] ? { 'X-Lang': langByExt[ext] } : {}
+	function source() {
+		if (textMode()) return { body: textEl.value, name: '' }
+		return pending ? { body: pending, name: pending.name } : null
 	}
 
-	function upload(file, slug) {
-		msg.textContent = 'uploading ' + file.name + '...'
-		var headers = langHeaders(file)
+	function doUpload(slug) {
+		var src = source()
+		if (!src || (textMode() && !src.body)) {
+			msg.textContent = 'nothing to upload'
+			return
+		}
+		upload(src.body, src.name, slug)
+	}
+
+	function doOverwrite(slug) {
+		var src = source()
+		if (!src) return
+		overwrite(src.body, src.name, slug)
+	}
+
+	function langHeaders(body, name, slug) {
+		var lang = langFor(body, name, slug)
+		return lang ? { 'X-Lang': lang } : {}
+	}
+
+	function upload(body, name, slug) {
+		msg.textContent = 'uploading...'
+		var headers = langHeaders(body, name, slug)
 		if (slug) headers['X-Slug'] = slug
-		fetch('/api/paste', { method: 'POST', headers: headers, body: file })
+		fetch('/api/paste', { method: 'POST', headers: headers, body: body })
 			.then(function (res) {
 				return res.json().then(function (body) {
 					return { status: res.status, body: body }
@@ -270,12 +365,12 @@ const landingJS = `(function () {
 			.catch(function (err) { msg.textContent = 'error: ' + err })
 	}
 
-	function overwrite(file, slug) {
+	function overwrite(body, name, slug) {
 		msg.textContent = 'overwriting ' + slug + '...'
 		fetch('/api/paste/' + encodeURIComponent(slug), {
 			method: 'PUT',
-			headers: langHeaders(file),
-			body: file
+			headers: langHeaders(body, name, slug),
+			body: body
 		})
 			.then(function (res) {
 				return res.json().then(function (body) {
@@ -295,6 +390,7 @@ const landingJS = `(function () {
 	function done(url) {
 		msg.textContent = ''
 		controls.textContent = ''
+		slugInput = null
 		var link = document.createElement('a')
 		link.href = url
 		link.textContent = url
