@@ -103,6 +103,27 @@ go install github.com/semi710/naste/cmd/naste@latest
 echo "hello world" | nix run github:semi710/naste#naste --
 </pre>
 
+<h2>No Binary? Use curl</h2>
+<pre><span class="comment"># Pipe any text</span>
+<span class="kw">echo</span> <span class="str">"hello world"</span> | curl --data-binary @- __HOST__/api/paste
+<span class="comment"># → {"url":"__HOST__/abc123"}</span>
+
+<span class="comment"># With a custom slug</span>
+curl -H <span class="str">"X-Slug: deploy"</span> --data-binary @deploy.sh __HOST__/api/paste
+
+<span class="comment"># Private paste (Basic Auth)</span>
+curl -u user:pass -H <span class="str">"X-Private: true"</span> --data-binary @secrets.env __HOST__/api/paste
+</pre>
+
+<h2>Quick Alias</h2>
+<p>naste-like behavior with a plain shell function, nothing to install:</p>
+<pre><span class="comment"># add to ~/.zshrc or ~/.bashrc</span>
+<span class="kw">naste</span>() { curl -s --data-binary @- __HOST__/api/paste | sed <span class="str">'s/.*"url":"\([^"]*\)".*/\1/'</span>; }
+
+<span class="kw">echo</span> <span class="str">"hello"</span> | naste
+<span class="comment"># → __HOST__/abc123</span>
+</pre>
+
 <h2>API Endpoints</h2>
 <pre>POST /api/paste         <span class="comment"># Create paste</span>
 GET  /{slug}            <span class="comment"># View paste (HTML in browser, raw with curl)</span>

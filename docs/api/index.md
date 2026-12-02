@@ -84,6 +84,18 @@ curl -X POST https://paste.semi.sh/api/paste \
   -d "one-time secret"
 ```
 
+### No Binary? Use curl
+
+The CLI is a thin wrapper over this API. A shell function gives you naste-like behavior with nothing to install:
+
+```bash
+# add to ~/.zshrc or ~/.bashrc
+naste() { curl -s --data-binary @- https://paste.semi.sh/api/paste | sed 's/.*"url":"\([^"]*\)".*/\1/'; }
+
+echo "hello world" | naste
+# → https://paste.semi.sh/abc123
+```
+
 ## Overwrite Paste
 
 ```http

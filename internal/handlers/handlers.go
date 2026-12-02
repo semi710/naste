@@ -347,10 +347,11 @@ func (h *Handler) GetPrivatePaste(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprintf(w, pasteViewHTML, slug, slug, slug, formatSize(meta.Size), highlighted)
 }
 
-func (h *Handler) LandingPage(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) LandingPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(landingHTML))
+	host := schemeFrom(r) + "://" + r.Host
+	_, _ = w.Write([]byte(strings.ReplaceAll(landingHTML, "__HOST__", host)))
 }
 
 func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {

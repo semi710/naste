@@ -340,7 +340,11 @@ naste one-time-token.txt -b 1
 naste updated.go -f -s mycode
 
 <span class="comment"># Specify language</span>
-cat code.txt | naste -l go</code></pre>
+cat code.txt | naste -l go
+
+<span class="comment"># No binary? A shell alias works too</span>
+naste() { curl -s --data-binary @- https://paste.semi.sh/api/paste | sed 's/.*"url":"\([^"]*\)".*/\1/'; }
+echo "hello world" | naste</code></pre>
 </section>
 
 <section>

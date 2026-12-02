@@ -205,6 +205,12 @@ func TestLandingPage(t *testing.T) {
 	if !strings.Contains(w.Body.String(), "<html") {
 		t.Error("expected HTML landing page")
 	}
+	if strings.Contains(w.Body.String(), "__HOST__") {
+		t.Error("expected __HOST__ placeholder to be replaced")
+	}
+	if !strings.Contains(w.Body.String(), "http://example.com/api/paste") {
+		t.Error("expected curl example with request host")
+	}
 }
 
 func TestPrivatePasteAuth(t *testing.T) {
