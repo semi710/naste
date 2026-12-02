@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -210,6 +212,17 @@ func TestLandingPage(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "http://example.com/api/paste") {
 		t.Error("expected curl example with request host")
+	}
+	if !strings.Contains(w.Body.String(), `id="drop"`) {
+		t.Error("expected drop zone on landing page")
+	}
+	if !strings.Contains(w.Body.String(), landingJS) {
+		t.Error("expected upload script to be injected")
+	}
+	sum := sha256.Sum256([]byte(landingJS))
+	want := "script-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, want) {
+		t.Errorf("CSP %q does not pin the landing script hash", csp)
 	}
 }
 

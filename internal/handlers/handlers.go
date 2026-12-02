@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -70,6 +72,15 @@ func writeJSON(w http.ResponseWriter, status int, data map[string]string) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
 }
+
+// landingCSP pins the inline upload script by hash, so any drift fails closed
+// in the browser instead of shipping a script-src 'unsafe-inline' escape hatch.
+var landingCSP = func() string {
+	sum := sha256.Sum256([]byte(landingJS))
+	return "default-src 'none'; style-src 'unsafe-inline'; img-src data:; " +
+		"script-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) +
+		"'; connect-src 'self'; frame-ancestors 'none'"
+}()
 
 // scopeFromRequest reads X-Private header and returns the scope.
 func scopeFromRequest(r *http.Request) storage.Scope {
@@ -349,9 +360,14 @@ func (h *Handler) GetPrivatePaste(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) LandingPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// The landing page needs inline style + script; allow them via a page-specific
+	// CSP with a hash of the exact script bytes instead of weakening the global one.
+	w.Header().Set("Content-Security-Policy", landingCSP)
 	w.WriteHeader(http.StatusOK)
 	host := schemeFrom(r) + "://" + r.Host
-	_, _ = w.Write([]byte(strings.ReplaceAll(landingHTML, "__HOST__", host)))
+	page := strings.ReplaceAll(landingHTML, "__HOST__", host)
+	page = strings.ReplaceAll(page, "__LANDING_JS__", landingJS)
+	_, _ = w.Write([]byte(page))
 }
 
 func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
