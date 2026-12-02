@@ -304,7 +304,7 @@ func (h *Handler) GetPublicPaste(w http.ResponseWriter, r *http.Request) {
 
 	highlighted := highlightSyntax(string(data))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'")
 	w.WriteHeader(http.StatusOK)
 	_, _ = fmt.Fprintf(w, pasteViewHTML, slug, slug, slug, formatSize(meta.Size), highlighted)
 }
@@ -353,7 +353,7 @@ func (h *Handler) GetPrivatePaste(w http.ResponseWriter, r *http.Request) {
 
 	highlighted := highlightSyntax(string(data))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'")
 	w.WriteHeader(http.StatusOK)
 	_, _ = fmt.Fprintf(w, pasteViewHTML, slug, slug, slug, formatSize(meta.Size), highlighted)
 }
