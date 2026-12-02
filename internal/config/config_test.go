@@ -30,6 +30,7 @@ func TestEnvOverrides(t *testing.T) {
 	t.Setenv("NASTE_PRIVATE_USER", "admin")
 	t.Setenv("NASTE_PRIVATE_PASS", "secret")
 	t.Setenv("NASTE_MAX_PASTE_SIZE", "2048")
+	t.Setenv("NASTE_STORAGE_LIMIT", "53687091200")
 
 	cfg := Load()
 	if cfg.Port != "9090" || cfg.DataDir != "/tmp/naste" {
@@ -40,6 +41,18 @@ func TestEnvOverrides(t *testing.T) {
 	}
 	if cfg.MaxPasteSize != 2048 {
 		t.Errorf("MaxPasteSize = %d, want 2048", cfg.MaxPasteSize)
+	}
+	if cfg.StorageLimit != 53687091200 {
+		t.Errorf("StorageLimit = %d, want 53687091200", cfg.StorageLimit)
+	}
+}
+
+func TestStorageLimitInvalid(t *testing.T) {
+	os.Clearenv()
+	t.Setenv("NASTE_STORAGE_LIMIT", "not-a-number")
+	cfg := Load()
+	if cfg.StorageLimit != 0 {
+		t.Error("invalid NASTE_STORAGE_LIMIT should fall back to unlimited")
 	}
 }
 

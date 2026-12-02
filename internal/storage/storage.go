@@ -3,11 +3,13 @@ package storage
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +18,9 @@ import (
 	"github.com/semi710/nastebin/internal/models"
 	"github.com/semi710/nastebin/internal/utils"
 )
+
+// ErrQuotaExceeded is returned when a paste alone is larger than the storage limit.
+var ErrQuotaExceeded = errors.New("storage limit exceeded")
 
 // Scope identifies whether a paste is public or private.
 type Scope string
@@ -166,7 +171,9 @@ func (s *Store) writeMetadata(p *models.Paste) error {
 	return nil
 }
 
-// Save writes a new paste atomically.
+// Save writes a new paste atomically. When a storage limit is configured and
+// exceeded, oldest pastes are evicted to make room; if the new paste alone
+// exceeds the limit it is removed again and ErrQuotaExceeded is returned.
 func (s *Store) Save(p *models.Paste, content io.Reader) error {
 	if err := validateSlug(p.Slug); err != nil {
 		return err
@@ -182,7 +189,10 @@ func (s *Store) Save(p *models.Paste, content io.Reader) error {
 	}
 
 	p.Size = n
-	return s.writeMetadata(p)
+	if err := s.writeMetadata(p); err != nil {
+		return err
+	}
+	return s.enforceQuota(p.Slug, scope)
 }
 
 // Overwrite replaces an existing paste's content in the same scope. A positive
@@ -210,7 +220,82 @@ func (s *Store) Overwrite(slug string, content io.Reader, scope Scope, ttl time.
 		t := time.Now().UTC().Add(ttl)
 		p.ExpiresAt = &t
 	}
-	return s.writeMetadata(p)
+	if err := s.writeMetadata(p); err != nil {
+		return err
+	}
+	return s.enforceQuota(slug, scope)
+}
+
+// Usage returns the total size of all pastes in both scopes.
+func (s *Store) Usage() (int64, error) {
+	var total int64
+	for _, scope := range []Scope{ScopePublic, ScopePrivate} {
+		pastes, err := s.List(scope)
+		if err != nil {
+			return 0, err
+		}
+		for _, p := range pastes {
+			total += p.Size
+		}
+	}
+	return total, nil
+}
+
+// enforceQuota evicts oldest pastes (FIFO across both scopes, never the given
+// one) until usage fits the configured limit. A paste larger than the whole
+// limit can never fit and is rejected before anything is evicted.
+func (s *Store) enforceQuota(slug string, scope Scope) error {
+	if s.cfg.StorageLimit <= 0 {
+		return nil
+	}
+	meta, err := s.Get(slug, scope)
+	if err != nil {
+		return err
+	}
+	if meta.Size > s.cfg.StorageLimit {
+		if err := s.Delete(slug, scope); err != nil {
+			return err
+		}
+		return ErrQuotaExceeded
+	}
+	usage, err := s.Usage()
+	if err != nil || usage <= s.cfg.StorageLimit {
+		return err
+	}
+	s.evictOldest(usage-s.cfg.StorageLimit, slug, scope)
+	return nil
+}
+
+// evictOldest deletes oldest-first pastes until at least need bytes are freed.
+// The paste identified by slug/scope is never evicted.
+func (s *Store) evictOldest(need int64, slug string, scope Scope) {
+	var all []models.Paste
+	for _, sc := range []Scope{ScopePublic, ScopePrivate} {
+		pastes, err := s.List(sc)
+		if err != nil {
+			log.Printf("evict: list %s: %v", sc, err)
+			continue
+		}
+		all = append(all, pastes...)
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].CreatedAt.Before(all[j].CreatedAt) })
+
+	var freed int64
+	for _, p := range all {
+		if freed >= need {
+			break
+		}
+		pScope := scopeFor(p.Private)
+		if p.Slug == slug && pScope == scope {
+			continue
+		}
+		if err := s.Delete(p.Slug, pScope); err != nil {
+			log.Printf("evict: delete %s/%s: %v", pScope, p.Slug, err)
+			continue
+		}
+		freed += p.Size
+		log.Printf("evicted %s/%s (%d bytes) to stay under storage limit", pScope, p.Slug, p.Size)
+	}
 }
 
 // SweepExpired periodically deletes pastes whose ExpiresAt has passed, until

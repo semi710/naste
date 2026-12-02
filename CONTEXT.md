@@ -80,6 +80,7 @@ Release workflow builds for linux/amd64, linux/arm64, darwin/amd64, darwin/arm64
 | `NASTE_PORT` | `8080` | HTTP listen port |
 | `NASTE_DATA_DIR` | `/data/paste` | Storage directory |
 | `NASTE_MAX_PASTE_SIZE` | `10485760` | Max paste size in bytes (10 MB) |
+| `NASTE_STORAGE_LIMIT` | `0` | Total storage budget in bytes; oldest pastes evicted when exceeded (0 = unlimited) |
 | `NASTE_PRIVATE_USER` | (empty) | Auth username |
 | `NASTE_PRIVATE_PASS` | (empty) | Auth password |
 | `NASTE_PRIVATE_USER_FILE` | (empty) | File containing username (overrides inline) |
@@ -103,6 +104,7 @@ Release workflow builds for linux/amd64, linux/arm64, darwin/amd64, darwin/arm64
 - `port` — listen port (8080)
 - `dataDir` — storage path (/var/lib/naste-server/data)
 - `maxPasteSize` — max paste size in bytes (10 MB)
+- `storageLimit` — total storage budget in bytes; oldest pastes evicted when exceeded (null = unlimited)
 - `privateUser` / `privatePass` — inline credentials
 - `privateUserFile` / `privatePassFile` — file-based credentials (sops-nix)
 - `openFirewall` — open firewall port

@@ -14,6 +14,7 @@ type Config struct {
 	PrivateUser  string
 	PrivatePass  string
 	MaxPasteSize int64
+	StorageLimit int64
 }
 
 // Load reads configuration from environment variables with sensible defaults.
@@ -55,11 +56,20 @@ func Load() *Config {
 		}
 	}
 
+	// 0 (default) means unlimited; when exceeded, oldest pastes are evicted.
+	var storageLimit int64
+	if v := os.Getenv("NASTE_STORAGE_LIMIT"); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
+			storageLimit = n
+		}
+	}
+
 	return &Config{
 		Port:         port,
 		DataDir:      dataDir,
 		PrivateUser:  user,
 		PrivatePass:  pass,
 		MaxPasteSize: maxSize,
+		StorageLimit: storageLimit,
 	}
 }

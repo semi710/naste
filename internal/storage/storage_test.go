@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -275,6 +276,73 @@ func TestBurnDecrementNoOpOnNonBurner(t *testing.T) {
 	meta, _ := s.Get("normal", ScopePublic)
 	if meta.BurnCount != 0 {
 		t.Errorf("BurnCount = %d, want 0", meta.BurnCount)
+	}
+}
+
+func TestUsage(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.Save(&models.Paste{Slug: "a"}, strings.NewReader("12345")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(&models.Paste{Slug: "b", Private: true}, strings.NewReader("123")); err != nil {
+		t.Fatal(err)
+	}
+	usage, err := s.Usage()
+	if err != nil {
+		t.Fatalf("Usage: %v", err)
+	}
+	if usage != 8 {
+		t.Errorf("usage = %d, want 8", usage)
+	}
+}
+
+func TestSaveEvictsOldestUnderLimit(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.Config{DataDir: dir, StorageLimit: 10}
+	s, _ := NewStore(cfg)
+
+	old1 := &models.Paste{Slug: "old1", CreatedAt: time.Now().Add(-2 * time.Hour)}
+	old2 := &models.Paste{Slug: "old2", CreatedAt: time.Now().Add(-1 * time.Hour)}
+	if err := s.Save(old1, strings.NewReader("aaaaa")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(old2, strings.NewReader("bbbbb")); err != nil {
+		t.Fatal(err)
+	}
+
+	// 10-byte limit, 10 bytes used: saving 3 more must evict the oldest paste.
+	if err := s.Save(&models.Paste{Slug: "new"}, strings.NewReader("ccc")); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if s.Exists("old1", ScopePublic) {
+		t.Error("oldest paste not evicted")
+	}
+	if !s.Exists("old2", ScopePublic) || !s.Exists("new", ScopePublic) {
+		t.Error("eviction removed the wrong pastes")
+	}
+	usage, _ := s.Usage()
+	if usage > cfg.StorageLimit {
+		t.Errorf("usage %d exceeds limit %d", usage, cfg.StorageLimit)
+	}
+}
+
+func TestSaveRejectsPasteAloneOverLimit(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.Config{DataDir: dir, StorageLimit: 4}
+	s, _ := NewStore(cfg)
+
+	if err := s.Save(&models.Paste{Slug: "small"}, strings.NewReader("aa")); err != nil {
+		t.Fatal(err)
+	}
+	err := s.Save(&models.Paste{Slug: "huge"}, strings.NewReader("way too big"))
+	if !errors.Is(err, ErrQuotaExceeded) {
+		t.Fatalf("err = %v, want ErrQuotaExceeded", err)
+	}
+	if s.Exists("huge", ScopePublic) {
+		t.Error("oversized paste kept on disk")
+	}
+	if !s.Exists("small", ScopePublic) {
+		t.Error("existing paste evicted for an upload that could never fit")
 	}
 }
 

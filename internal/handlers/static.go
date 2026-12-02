@@ -91,9 +91,11 @@ pre{background:#161b22;border:1px solid #30363d;border-radius:6px;padding:1rem;o
 .drop-slug:focus{outline:none;border-color:#22d3ee}
 .drop-status button{background:#161b22;color:#58a6ff;border:1px solid #30363d;border-radius:4px;padding:.1rem .5rem;margin-left:.5rem;cursor:pointer;font-family:inherit;font-size:.85rem}
 .drop-msg{margin:.25rem 0 0;color:#f85149;font-size:.85rem;min-height:1.2rem}
+.warn{background:rgba(248,81,73,.1);border:1px solid #f85149;color:#f85149;border-radius:6px;padding:.75rem 1rem;margin-bottom:1.5rem;font-size:.9rem}
 </style>
 </head>
 <body>
+__STORAGE_WARNING__
 <h1>naste — minimal paste service</h1>
 
 <p>A self-hosted paste service for the command line. No database. No frameworks. Just files. Host your own for privacy or provide it as a free service to others.</p>

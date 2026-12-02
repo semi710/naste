@@ -43,6 +43,7 @@
             PORT="8080"
             PRIVATE_USER=""
             PRIVATE_PASS=""
+            STORAGE_LIMIT="0"
             
             if [ -f /etc/naste-server/env ]; then
               echo "[deploy] Loading config from /etc/naste-server/env..."
@@ -52,6 +53,7 @@
                   NASTE_PORT) PORT="$val" ;;
                   NASTE_PRIVATE_USER) PRIVATE_USER="$val" ;;
                   NASTE_PRIVATE_PASS) PRIVATE_PASS="$val" ;;
+                  NASTE_STORAGE_LIMIT) STORAGE_LIMIT="$val" ;;
                 esac
               done < /etc/naste-server/env
             fi
@@ -61,9 +63,11 @@
               C_PORT=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^NASTE_PORT=' | cut -d= -f2 || echo "")
               C_USER=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^NASTE_PRIVATE_USER=' | cut -d= -f2 || echo "")
               C_PASS=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^NASTE_PRIVATE_PASS=' | cut -d= -f2 || echo "")
+              C_LIMIT=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" | grep '^NASTE_STORAGE_LIMIT=' | cut -d= -f2 || echo "")
               [ -n "$C_PORT" ] && PORT="$C_PORT"
               [ -n "$C_USER" ] && PRIVATE_USER="$C_USER"
               [ -n "$C_PASS" ] && PRIVATE_PASS="$C_PASS"
+              [ -n "$C_LIMIT" ] && STORAGE_LIMIT="$C_LIMIT"
               docker stop "$CONTAINER" 2>/dev/null || true
               docker rm "$CONTAINER" 2>/dev/null || true
             fi
@@ -82,6 +86,8 @@
             fi
             read -rp "[deploy] PORT [$PORT]: " PORT_INPUT
             PORT=''${PORT_INPUT:-$PORT}
+            read -rp "[deploy] STORAGE_LIMIT in bytes, 0 = unlimited [$STORAGE_LIMIT]: " LIMIT_INPUT
+            STORAGE_LIMIT=''${LIMIT_INPUT:-$STORAGE_LIMIT}
             
             # Persist config for next deploy
             mkdir -p /etc/naste-server
@@ -89,10 +95,11 @@
               echo "NASTE_PORT=$PORT"
               echo "NASTE_PRIVATE_USER=$PRIVATE_USER"
               echo "NASTE_PRIVATE_PASS=$PRIVATE_PASS"
+              echo "NASTE_STORAGE_LIMIT=$STORAGE_LIMIT"
             } > /etc/naste-server/env
             chmod 600 /etc/naste-server/env
             
-            ENV_ARGS=(-e "NASTE_PORT=$PORT")
+            ENV_ARGS=(-e "NASTE_PORT=$PORT" -e "NASTE_STORAGE_LIMIT=$STORAGE_LIMIT")
             [ -n "$PRIVATE_USER" ] && ENV_ARGS+=(-e "NASTE_PRIVATE_USER=$PRIVATE_USER")
             [ -n "$PRIVATE_PASS" ] && ENV_ARGS+=(-e "NASTE_PRIVATE_PASS=$PRIVATE_PASS")
             

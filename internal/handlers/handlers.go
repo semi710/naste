@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -43,9 +44,15 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 }
 
 func (h *Handler) HealthCheck(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	usage, err := h.store.Usage()
+	if err != nil {
+		log.Printf("usage: %v", err)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":        "ok",
+		"storage_used":  usage,
+		"storage_limit": h.cfg.StorageLimit,
+	})
 }
 
 // schemeFrom detects the URL scheme from TLS state or X-Forwarded-Proto.
@@ -69,7 +76,7 @@ func pasteURL(r *http.Request, slug string, scope storage.Scope) string {
 }
 
 // writeJSON writes a JSON response with the given status code.
-func writeJSON(w http.ResponseWriter, status int, data map[string]string) {
+func writeJSON[T any](w http.ResponseWriter, status int, data T) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
@@ -171,7 +178,16 @@ func (h *Handler) CreatePaste(w http.ResponseWriter, r *http.Request) {
 		paste.BurnCount = n
 	}
 
+	if h.cfg.StorageLimit > 0 && int64(len(content)) > h.cfg.StorageLimit {
+		writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "storage_limit_exceeded"})
+		return
+	}
+
 	if err := h.store.Save(paste, strings.NewReader(string(content))); err != nil {
+		if errors.Is(err, storage.ErrQuotaExceeded) {
+			writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "storage_limit_exceeded"})
+			return
+		}
 		log.Printf("save paste: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
@@ -218,6 +234,11 @@ func (h *Handler) OverwritePaste(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.Body.Close()
 
+	if h.cfg.StorageLimit > 0 && int64(len(content)) > h.cfg.StorageLimit {
+		writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "storage_limit_exceeded"})
+		return
+	}
+
 	var ttl time.Duration
 	if v := r.Header.Get("X-TTL"); v != "" {
 		d, err := utils.ParseTTL(v)
@@ -229,6 +250,10 @@ func (h *Handler) OverwritePaste(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.store.Overwrite(slug, strings.NewReader(string(content)), scope, ttl); err != nil {
+		if errors.Is(err, storage.ErrQuotaExceeded) {
+			writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "storage_limit_exceeded"})
+			return
+		}
 		log.Printf("overwrite paste: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
@@ -393,6 +418,11 @@ func renderPasteView(slug, size, content string) string {
 	return strings.ReplaceAll(page, "__CONTENT__", content)
 }
 
+// isExpired reports whether a paste's TTL has passed.
+func isExpired(p *models.Paste) bool {
+	return p.ExpiresAt != nil && p.ExpiresAt.Before(time.Now())
+}
+
 // serveType returns the content type for raw serving: the detected binary type
 // for images and other blobs, text/plain for everything text-ish.
 func serveType(slug string, data []byte) string {
@@ -437,11 +467,6 @@ func viewContent(slug string, data []byte) string {
 	return fmt.Sprintf("<pre><code>%s</code></pre>", highlightSyntax(string(data)))
 }
 
-// isExpired reports whether a paste's TTL has passed.
-func isExpired(p *models.Paste) bool {
-	return p.ExpiresAt != nil && p.ExpiresAt.Before(time.Now())
-}
-
 func (h *Handler) LandingPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// The landing page needs inline style + script; allow them via a page-specific
@@ -451,7 +476,24 @@ func (h *Handler) LandingPage(w http.ResponseWriter, r *http.Request) {
 	host := schemeFrom(r) + "://" + r.Host
 	page := strings.ReplaceAll(landingHTML, "__HOST__", host)
 	page = strings.ReplaceAll(page, "__LANDING_JS__", landingJS)
+	page = strings.ReplaceAll(page, "__STORAGE_WARNING__", h.storageWarning())
 	_, _ = w.Write([]byte(page))
+}
+
+// storageWarning returns a banner when usage crosses 90% of the configured
+// storage limit; empty when no limit is set or usage is below the threshold.
+func (h *Handler) storageWarning() string {
+	if h.cfg.StorageLimit <= 0 {
+		return ""
+	}
+	usage, err := h.store.Usage()
+	if err != nil || usage*10 < h.cfg.StorageLimit*9 {
+		return ""
+	}
+	pct := usage * 100 / h.cfg.StorageLimit
+	return fmt.Sprintf(
+		`<div class="warn">storage is %d%% full - please reach out to the owner. new uploads will remove the oldest uploads until enough space is available.</div>`,
+		pct)
 }
 
 func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {

@@ -31,6 +31,12 @@
       description = "Maximum paste size in bytes (default: 10 MB)";
     };
 
+    storageLimit = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = null;
+      description = "Total storage budget in bytes; when exceeded, oldest pastes are evicted (null = unlimited)";
+    };
+
     private = {
       user = lib.mkOption {
         type = lib.types.str;
@@ -123,6 +129,7 @@
               "NASTE_DATA_DIR=${cfg.dataDir}"
               "NASTE_MAX_PASTE_SIZE=${toString cfg.maxPasteSize}"
             ]
+            ++ lib.optional (cfg.storageLimit != null) "NASTE_STORAGE_LIMIT=${toString cfg.storageLimit}"
             ++ lib.optional (
               cfg.private.user != "" && cfg.private.userFile == null
             ) "NASTE_PRIVATE_USER=${cfg.private.user}"

@@ -39,12 +39,18 @@ func TestHealthCheck(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusOK)
 	}
-	var body map[string]string
+	var body map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
 	if body["status"] != "ok" {
 		t.Errorf("body = %v", body)
+	}
+	if _, ok := body["storage_used"].(float64); !ok {
+		t.Errorf("expected numeric storage_used, got %v", body["storage_used"])
+	}
+	if _, ok := body["storage_limit"].(float64); !ok {
+		t.Errorf("expected numeric storage_limit, got %v", body["storage_limit"])
 	}
 }
 
@@ -409,6 +415,39 @@ func TestDeletePasteNotFound(t *testing.T) {
 	}
 }
 
+func TestImagePasteServing(t *testing.T) {
+	h := newTestHandler(t)
+	// Minimal PNG: 8-byte signature + IHDR chunk header is enough for sniffing.
+	png := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 16)...)
+	req := httptest.NewRequest("POST", "/api/paste", bytes.NewReader(png))
+	req.Header.Set("X-Slug", "pic.png")
+	req.Host = "paste.example.com"
+	w := httptest.NewRecorder()
+	h.CreatePaste(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create status = %d", w.Code)
+	}
+
+	// Raw serving must use the detected image type, not text/plain.
+	req = httptest.NewRequest("GET", "/pic.png?raw=1", nil)
+	req.SetPathValue("slug", "pic.png")
+	w = httptest.NewRecorder()
+	h.GetPublicPaste(w, req)
+	if ct := w.Header().Get("Content-Type"); ct != "image/png" {
+		t.Errorf("raw content-type = %q, want image/png", ct)
+	}
+
+	// Browser view renders an inline image instead of a pre block.
+	req = httptest.NewRequest("GET", "/pic.png", nil)
+	req.SetPathValue("slug", "pic.png")
+	req.Header.Set("User-Agent", "Mozilla/5.0")
+	w = httptest.NewRecorder()
+	h.GetPublicPaste(w, req)
+	if !strings.Contains(w.Body.String(), `<img class="paste-img"`) {
+		t.Error("expected inline image in browser view")
+	}
+}
+
 func TestTTLPaste(t *testing.T) {
 	h := newTestHandler(t)
 
@@ -461,35 +500,38 @@ func TestInvalidTTL(t *testing.T) {
 	}
 }
 
-func TestImagePasteServing(t *testing.T) {
-	h := newTestHandler(t)
-	// Minimal PNG: 8-byte signature + IHDR chunk header is enough for sniffing.
-	png := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 16)...)
-	req := httptest.NewRequest("POST", "/api/paste", bytes.NewReader(png))
-	req.Header.Set("X-Slug", "pic.png")
-	req.Host = "paste.example.com"
+func TestStorageLimitExceeded(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.Config{DataDir: dir, MaxPasteSize: 1024, StorageLimit: 8}
+	store, _ := storage.NewStore(cfg)
+	h := NewHandler(cfg, store)
+
+	req := httptest.NewRequest("POST", "/api/paste", strings.NewReader("too big for the quota"))
+	w := httptest.NewRecorder()
+	h.CreatePaste(w, req)
+	if w.Code != http.StatusInsufficientStorage {
+		t.Errorf("status = %d, want 507", w.Code)
+	}
+}
+
+func TestLandingPageStorageWarning(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.Config{DataDir: dir, MaxPasteSize: 1024, StorageLimit: 10}
+	store, _ := storage.NewStore(cfg)
+	h := NewHandler(cfg, store)
+
+	// 9 of 10 bytes used crosses the 90% threshold.
+	req := httptest.NewRequest("POST", "/api/paste", strings.NewReader("123456789"))
 	w := httptest.NewRecorder()
 	h.CreatePaste(w, req)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("create status = %d", w.Code)
 	}
 
-	// Raw serving must use the detected image type, not text/plain.
-	req = httptest.NewRequest("GET", "/pic.png?raw=1", nil)
-	req.SetPathValue("slug", "pic.png")
+	req = httptest.NewRequest("GET", "/", nil)
 	w = httptest.NewRecorder()
-	h.GetPublicPaste(w, req)
-	if ct := w.Header().Get("Content-Type"); ct != "image/png" {
-		t.Errorf("raw content-type = %q, want image/png", ct)
-	}
-
-	// Browser view renders an inline image instead of a pre block.
-	req = httptest.NewRequest("GET", "/pic.png", nil)
-	req.SetPathValue("slug", "pic.png")
-	req.Header.Set("User-Agent", "Mozilla/5.0")
-	w = httptest.NewRecorder()
-	h.GetPublicPaste(w, req)
-	if !strings.Contains(w.Body.String(), `<img class="paste-img"`) {
-		t.Error("expected inline image in browser view")
+	h.LandingPage(w, req)
+	if !strings.Contains(w.Body.String(), "storage is 90% full") {
+		t.Error("expected storage warning banner on landing page")
 	}
 }

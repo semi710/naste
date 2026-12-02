@@ -322,15 +322,26 @@ GET /health
 
 ```json
 {
-  "status": "ok"
+  "status": "ok",
+  "storage_used": 123456,
+  "storage_limit": 53687091200
 }
 ```
+
+`storage_limit` is `0` when no limit is configured.
 
 ### Examples
 
 ```bash
 curl -s https://paste.semi.sh/health
 ```
+
+## Storage Limit
+
+Set `NASTE_STORAGE_LIMIT` (bytes) to cap total storage. When an upload would
+exceed the limit, the oldest pastes (across both scopes) are evicted until the
+new paste fits. A paste larger than the whole limit is rejected with `507`.
+The landing page shows a warning banner once usage crosses 90%.
 
 ## Landing Page
 
@@ -353,6 +364,7 @@ All errors return JSON with an `error` field:
 | 404 | (empty) | Paste not found |
 | 409 | `slug_exists` | Slug already in use in the same scope (public or private) |
 | 413 | (empty) | Paste exceeds 10 MB limit |
+| 507 | `storage_limit_exceeded` | Paste is larger than the configured storage limit |
 | 500 | (empty) | Server error |
 
 ## Slug Validation
