@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -320,17 +322,16 @@ func (h *Handler) GetPublicPaste(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.URL.Query().Get("raw") == "1" || !isBrowser(r) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Content-Type", serveType(slug, data))
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(data)
 		return
 	}
 
-	highlighted := highlightSyntax(string(data))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", pasteViewCSP)
 	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprintf(w, pasteViewHTML, slug, slug, slug, formatSize(meta.Size), highlighted)
+	_, _ = w.Write([]byte(renderPasteView(slug, formatSize(meta.Size), viewContent(slug, data))))
 }
 
 func (h *Handler) GetPrivatePaste(w http.ResponseWriter, r *http.Request) {
@@ -369,17 +370,71 @@ func (h *Handler) GetPrivatePaste(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.URL.Query().Get("raw") == "1" || !isBrowser(r) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Content-Type", serveType(slug, data))
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(data)
 		return
 	}
 
-	highlighted := highlightSyntax(string(data))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", pasteViewCSP)
 	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprintf(w, pasteViewHTML, slug, slug, slug, formatSize(meta.Size), highlighted)
+	_, _ = w.Write([]byte(renderPasteView(slug, formatSize(meta.Size), viewContent(slug, data))))
+}
+
+// pasteViewCSP allows the inlined image of binary pastes in addition to the
+// data: favicon.
+const pasteViewCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data: 'self'; frame-ancestors 'none'"
+
+// renderPasteView fills the paste view template's placeholders.
+func renderPasteView(slug, size, content string) string {
+	page := strings.ReplaceAll(pasteViewHTML, "__SLUG__", slug)
+	page = strings.ReplaceAll(page, "__SIZE__", size)
+	return strings.ReplaceAll(page, "__CONTENT__", content)
+}
+
+// serveType returns the content type for raw serving: the detected binary type
+// for images and other blobs, text/plain for everything text-ish.
+func serveType(slug string, data []byte) string {
+	ct := detectContentType(slug, data)
+	if isTextType(ct) {
+		return "text/plain; charset=utf-8"
+	}
+	return ct
+}
+
+// detectContentType prefers the slug's file extension, falling back to magic
+// byte sniffing.
+func detectContentType(slug string, data []byte) string {
+	if ct := mime.TypeByExtension(filepath.Ext(slug)); ct != "" {
+		return ct
+	}
+	return http.DetectContentType(data)
+}
+
+func isTextType(ct string) bool {
+	if strings.HasPrefix(ct, "text/") {
+		return true
+	}
+	switch ct {
+	case "application/json", "application/xml", "application/javascript",
+		"application/yaml", "application/x-yaml", "application/toml":
+		return true
+	}
+	return false
+}
+
+// viewContent builds the paste page body: highlighted text, an inline image,
+// or a download hint for other binaries.
+func viewContent(slug string, data []byte) string {
+	ct := detectContentType(slug, data)
+	if strings.HasPrefix(ct, "image/") {
+		return fmt.Sprintf(`<img class="paste-img" src="?raw=1" alt="%s">`, slug)
+	}
+	if !isTextType(ct) {
+		return fmt.Sprintf(`<p class="binary">binary paste (%s) - <a href="?raw=1" download="%s">download</a></p>`, ct, slug)
+	}
+	return fmt.Sprintf("<pre><code>%s</code></pre>", highlightSyntax(string(data)))
 }
 
 // isExpired reports whether a paste's TTL has passed.

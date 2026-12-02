@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -457,5 +458,38 @@ func TestInvalidTTL(t *testing.T) {
 	h.CreatePaste(w, req)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestImagePasteServing(t *testing.T) {
+	h := newTestHandler(t)
+	// Minimal PNG: 8-byte signature + IHDR chunk header is enough for sniffing.
+	png := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 16)...)
+	req := httptest.NewRequest("POST", "/api/paste", bytes.NewReader(png))
+	req.Header.Set("X-Slug", "pic.png")
+	req.Host = "paste.example.com"
+	w := httptest.NewRecorder()
+	h.CreatePaste(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create status = %d", w.Code)
+	}
+
+	// Raw serving must use the detected image type, not text/plain.
+	req = httptest.NewRequest("GET", "/pic.png?raw=1", nil)
+	req.SetPathValue("slug", "pic.png")
+	w = httptest.NewRecorder()
+	h.GetPublicPaste(w, req)
+	if ct := w.Header().Get("Content-Type"); ct != "image/png" {
+		t.Errorf("raw content-type = %q, want image/png", ct)
+	}
+
+	// Browser view renders an inline image instead of a pre block.
+	req = httptest.NewRequest("GET", "/pic.png", nil)
+	req.SetPathValue("slug", "pic.png")
+	req.Header.Set("User-Agent", "Mozilla/5.0")
+	w = httptest.NewRecorder()
+	h.GetPublicPaste(w, req)
+	if !strings.Contains(w.Body.String(), `<img class="paste-img"`) {
+		t.Error("expected inline image in browser view")
 	}
 }

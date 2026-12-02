@@ -24,7 +24,7 @@ const pasteViewHTML = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>%s</title>
+<title>__SLUG__</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjIwIiBmaWxsPSIjMTYxYjIyIi8+PHRleHQgeD0iNTAiIHk9IjY4IiBmb250LXNpemU9IjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMjJkM2VlIiBmb250LWZhbWlseT0ibW9ub3NwYWNlIiBmb250LXdlaWdodD0iYm9sZCI+TjwvdGV4dD48L3N2Zz4=">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -37,6 +37,9 @@ body{font-family:'SF Mono',Monaco,'Courier New',monospace;font-size:15px;line-he
 .raw-link{color:#58a6ff}
 .content{padding:2rem;overflow-x:auto}
 pre{margin:0;white-space:pre-wrap;word-wrap:break-word;font-size:15px}
+.paste-img{max-width:100%;height:auto;border-radius:6px;display:block}
+.binary{color:#8b949e}
+.binary a{color:#58a6ff;text-decoration:none}
 .keyword{color:#ff0000 !important;font-weight:bold !important}
 .string{color:#00ff00 !important;font-weight:bold !important}
 .comment{color:#ffff00 !important;font-weight:bold !important;font-style:italic}
@@ -47,13 +50,13 @@ pre{margin:0;white-space:pre-wrap;word-wrap:break-word;font-size:15px}
 </head>
 <body>
 <div class="header">
-<h1>%s</h1>
+<h1>__SLUG__</h1>
 <div class="meta">
-<a href="?raw=1" class="raw-link">raw</a> &middot; <a href="?raw=1" download="%s" class="raw-link">download</a> &middot; %s
+<a href="?raw=1" class="raw-link">raw</a> &middot; <a href="?raw=1" download="__SLUG__" class="raw-link">download</a> &middot; __SIZE__
 </div>
 </div>
 <div class="content">
-<pre><code>%s</code></pre>
+__CONTENT__
 </div>
 </body>
 </html>`
